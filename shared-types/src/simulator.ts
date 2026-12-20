@@ -6,16 +6,19 @@ import {
 import { analyzeCircuitGraph, extractElectricalNets, pinKey } from './graphAnalysis';
 import { computeTimer555Intervals } from './logicAlgebra';
 import { MinHeap } from './minHeap';
-import type {
-  CircuitDocument,
-  CircuitEdgeData,
-  CircuitNodeData,
-  CustomICDefinition,
-  ElectricalNet,
-  LogicState,
-  SimulationEvent,
-  SimulationSnapshot,
-  WaveformSample,
+import {
+  PROBE_CHANNEL_PREFIX,
+  formatProbeChannelKey,
+  type CircuitDocument,
+  type CircuitEdgeData,
+  type CircuitNodeData,
+  type CustomICDefinition,
+  type ElectricalNet,
+  type LogicState,
+  type SimulationEvent,
+  type SimulationSnapshot,
+  type WaveformProbe,
+  type WaveformSample,
 } from './types';
 
 function createInitialSeqState(): InternalSequentialState {
@@ -39,6 +42,11 @@ function computeEdgeSignature(edges: CircuitEdgeData[]): string {
     .join('|');
 }
 
+function computeProbesSignature(probes: WaveformProbe[] | undefined): string {
+  if (!probes || probes.length === 0) return '';
+  return probes.map((p) => `${p.id}:${p.nodeId}:${p.pinId}:${p.label}`).join('|');
+}
+
 function sanitizeDelayNs(rawDelay: number | undefined, fallback = 0): number {
   if (typeof rawDelay !== 'number' || !Number.isFinite(rawDelay)) {
     return fallback;
@@ -56,6 +64,7 @@ function sanitizeDelayNs(rawDelay: number | undefined, fallback = 0): number {
 export class CircuitSimulator {
   private nodes = new Map<string, CircuitNodeData>();
   private edges: CircuitEdgeData[] = [];
+  private probes: WaveformProbe[] = [];
   private customIcMap = new Map<string, CustomICDefinition>();
   private nets: ElectricalNet[] = [];
   private pinToNet = new Map<string, ElectricalNet>();
@@ -79,9 +88,10 @@ export class CircuitSimulator {
   private readonly customIcEvalBudget: { remaining: number };
   private readonly visitingIcIds: Set<string>;
   private cachedEdgesSig = '';
+  private cachedProbesSig = '';
 
   constructor(
-    doc?: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions'>,
+    doc?: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions' | 'probes'>,
     options?: {
       nestingDepth?: number;
       customIcEvalBudget?: { remaining: number };
@@ -98,7 +108,9 @@ export class CircuitSimulator {
     }
   }
 
-  public loadCircuit(doc: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions'>): void {
+  public loadCircuit(
+    doc: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions' | 'probes'>,
+  ): void {
     this.nodes.clear();
     this.pinStates.clear();
     this.scheduledPinTarget.clear();
@@ -122,6 +134,8 @@ export class CircuitSimulator {
 
     this.edges = doc.edges.map((e) => ({ ...e }));
     this.cachedEdgesSig = computeEdgeSignature(this.edges);
+    this.probes = (doc.probes ?? []).filter((p) => this.nodes.has(p.nodeId)).map((p) => ({ ...p }));
+    this.cachedProbesSig = computeProbesSignature(this.probes);
     this.rebuildNets();
     this.bootstrapInitialState();
     this.recordWaveformSample();
@@ -163,6 +177,7 @@ export class CircuitSimulator {
       nodes: Array.from(this.nodes.values()),
       edges: this.edges,
       customDefinitions: Array.from(this.customIcMap.values()),
+      probes: this.probes,
     };
     this.loadCircuit(doc);
   }
@@ -232,7 +247,7 @@ export class CircuitSimulator {
    * черги подій, осцилограм і станів тригерів/лічильників.
    */
   public syncCircuit(
-    doc: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions'>,
+    doc: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions' | 'probes'>,
   ): SimulationSnapshot {
     this.customIcMap.clear();
     for (const ic of doc.customDefinitions ?? []) {
@@ -321,6 +336,14 @@ export class CircuitSimulator {
 
     this.edges = doc.edges.map((e) => ({ ...e }));
 
+    const nextProbes = (doc.probes ?? [])
+      .filter((p) => this.nodes.has(p.nodeId))
+      .map((p) => ({ ...p }));
+    const nextProbesSig = computeProbesSignature(nextProbes);
+    const probesChanged = nextProbesSig !== this.cachedProbesSig;
+    this.probes = nextProbes;
+    this.cachedProbesSig = nextProbesSig;
+
     if (topologyChanged) {
       // Reset unconnected input pins to Z before rebuilding nets and clear stale scheduled targets
       this.scheduledPinTarget.clear();
@@ -340,8 +363,33 @@ export class CircuitSimulator {
       }
     }
 
+    if (probesChanged) {
+      const activeProbeKeys = new Set(this.probes.map((p) => formatProbeChannelKey(p)));
+      if (this.waveformHistory.length > 0) {
+        this.waveformHistory = this.waveformHistory.map((sample) => {
+          let removedAny = false;
+          const nextSignals: Record<string, LogicState> = {};
+          for (const [k, v] of Object.entries(sample.signals)) {
+            if (k.startsWith(PROBE_CHANNEL_PREFIX) && !activeProbeKeys.has(k)) {
+              removedAny = true;
+              continue;
+            }
+            nextSignals[k] = v;
+          }
+          return removedAny ? { timeNs: sample.timeNs, signals: nextSignals } : sample;
+        });
+      }
+    }
+
     if (this.currentTimeNs === 0 || topologyChanged) {
-      return this.settleCombinational(300);
+      const snap = this.settleCombinational(300);
+      if (probesChanged && (this.waveformHistory.length > 0 || this.probes.length > 0)) {
+        this.recordWaveformSample();
+      }
+      return snap;
+    }
+    if (probesChanged && (this.waveformHistory.length > 0 || this.probes.length > 0)) {
+      this.recordWaveformSample();
     }
     this.updateSystemStatus();
     return this.getSnapshot();
@@ -904,9 +952,18 @@ export class CircuitSimulator {
       }
     }
 
+    for (const probe of this.probes) {
+      if (!this.nodes.has(probe.nodeId)) continue;
+      const channelKey = formatProbeChannelKey(probe);
+      signals[channelKey] = this.getPin(probe.nodeId, probe.pinId);
+    }
+
     const last = this.waveformHistory[this.waveformHistory.length - 1];
     if (last && last.timeNs === this.currentTimeNs) {
-      last.signals = signals;
+      this.waveformHistory[this.waveformHistory.length - 1] = {
+        timeNs: this.currentTimeNs,
+        signals,
+      };
       return;
     }
 

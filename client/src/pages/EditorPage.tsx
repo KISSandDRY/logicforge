@@ -26,7 +26,9 @@ import { WaveformPanel } from '../components/circuit/WaveformPanel';
 import { ComponentPaletteSidebar } from '../components/editor/ComponentPaletteSidebar';
 import { EditorModals } from '../components/editor/EditorModals';
 import { EditorToolbar } from '../components/editor/EditorToolbar';
+import { QuickInsertMenu } from '../components/editor/QuickInsertMenu';
 import type { Win95DropdownOption } from '../components/ui/Win95Dropdown';
+import { SHORTCUT_BY_CODE } from '../constants/editorShortcuts';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useCircuitHistory } from '../hooks/useCircuitHistory';
@@ -35,6 +37,13 @@ import { usePinchWheelZoom } from '../hooks/usePinchWheelZoom';
 import { useSimulationPlayback } from '../hooks/useSimulationPlayback';
 import { useToast } from '../hooks/useToast';
 import { ApiError, api, isOfflineApiError } from '../services/api';
+import {
+  deleteNodesFromDocument,
+  extractClipboardSelection,
+  pasteClipboardSelection,
+  toggleProbeInDocument,
+  type CircuitClipboardPayload,
+} from '../utils/circuitSelection';
 
 function findFreeCanvasPlacement(
   existingNodes: CircuitNodeData[],
@@ -85,12 +94,32 @@ export const EditorPage: React.FC = () => {
   const formId = useId();
   const editorRootRef = useRef<HTMLDivElement>(null);
 
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
-  const [draggingNodePos, setDraggingNodePos] = useState<{
-    nodeId: string;
-    position: { x: number; y: number };
+  const [draggingNodePositions, setDraggingNodePositions] = useState<Record<
+    string,
+    { x: number; y: number }
+  > | null>(null);
+  const [isProbeMode, setIsProbeMode] = useState<boolean>(false);
+  const [quickInsertMenu, setQuickInsertMenu] = useState<{
+    clientX: number;
+    clientY: number;
+    worldPos: { x: number; y: number };
   } | null>(null);
+  const cursorCanvasPosRef = useRef<{
+    worldX: number;
+    worldY: number;
+    clientX: number;
+    clientY: number;
+  } | null>(null);
+  const [clipboard, setClipboard] = useState<CircuitClipboardPayload | null>(null);
+  const clipboardRef = useRef<CircuitClipboardPayload | null>(null);
+  clipboardRef.current = clipboard;
+  const pasteCountRef = useRef<number>(0);
+  const selectedNodeIdsRef = useRef<string[]>(selectedNodeIds);
+  selectedNodeIdsRef.current = selectedNodeIds;
+  const isProbeModeRef = useRef<boolean>(isProbeMode);
+  isProbeModeRef.current = isProbeMode;
   const [paletteCategory, setPaletteCategory] = useState<ComponentCategory | 'ALL'>('ALL');
   const [paletteSearch, setPaletteSearch] = useState<string>('');
   const [pendingPaletteDrag, setPendingPaletteDrag] = useState<{
@@ -116,6 +145,16 @@ export const EditorPage: React.FC = () => {
   const [icName, setIcName] = useState('Користувацький логічний модуль');
   const [icCode, setIcCode] = useState('IC_USER1');
   const [icDelay, setIcDelay] = useState(16);
+
+  const anyModalOpenRef = useRef(false);
+  anyModalOpenRef.current = Boolean(
+    renameModalOpen ||
+    saveModalOpen ||
+    truthModalOpen ||
+    jsonModalOpen ||
+    customIcModalOpen ||
+    authGateFeature,
+  );
 
   usePinchWheelZoom({
     targetRef: editorRootRef,
@@ -160,9 +199,11 @@ export const EditorPage: React.FC = () => {
       let cancelled = false;
       void selectCircuit(id).then(() => {
         if (cancelled) return;
-        setSelectedNodeId(null);
+        setSelectedNodeIds([]);
         setSelectedEdgeId(null);
-        setDraggingNodePos(null);
+        setDraggingNodePositions(null);
+        setIsProbeMode(false);
+        setQuickInsertMenu(null);
       });
       return () => {
         cancelled = true;
@@ -184,17 +225,21 @@ export const EditorPage: React.FC = () => {
 
   const handleDeleteNodeById = useCallback(
     (nodeIdToRemove: string) => {
-      pushHistory((prev) => ({
-        ...prev,
-        nodes: prev.nodes.filter((n) => n.id !== nodeIdToRemove),
-        edges: prev.edges.filter(
-          (e) => e.sourceNodeId !== nodeIdToRemove && e.targetNodeId !== nodeIdToRemove,
-        ),
-      }));
-      setSelectedNodeId((cur) => (cur === nodeIdToRemove ? null : cur));
+      pushHistory((prev) => deleteNodesFromDocument(prev, [nodeIdToRemove]));
+      setSelectedNodeIds((cur) => cur.filter((item) => item !== nodeIdToRemove));
     },
     [pushHistory],
   );
+
+  const handleDeleteSelectedNodes = useCallback(() => {
+    const ids = selectedNodeIdsRef.current;
+    if (ids.length === 0) return;
+    pushHistory((prev) => deleteNodesFromDocument(prev, ids));
+    setSelectedNodeIds([]);
+    if (ids.length > 1) {
+      showToast(`Видалено елементів: ${ids.length} (Ctrl+Z для скасування).`);
+    }
+  }, [pushHistory, showToast]);
 
   const handleDeleteSelectedEdge = useCallback(() => {
     if (!selectedEdgeId) return;
@@ -206,12 +251,265 @@ export const EditorPage: React.FC = () => {
   }, [pushHistory, selectedEdgeId]);
 
   handleDeleteSelectedRef.current = () => {
-    if (selectedNodeId) {
-      handleDeleteNodeById(selectedNodeId);
+    if (selectedNodeIdsRef.current.length > 0) {
+      handleDeleteSelectedNodes();
     } else if (selectedEdgeId) {
       handleDeleteSelectedEdge();
     }
   };
+
+  const handleCopySelected = useCallback(() => {
+    const ids = selectedNodeIdsRef.current;
+    if (ids.length === 0) return;
+    const payload = extractClipboardSelection(docRef.current, ids);
+    if (!payload) return;
+    clipboardRef.current = payload;
+    setClipboard(payload);
+    pasteCountRef.current = 0;
+    showToast(`Скопійовано елементів: ${payload.nodes.length}`);
+  }, [showToast]);
+
+  const handlePasteSelected = useCallback(() => {
+    const payload = clipboardRef.current;
+    if (!payload || payload.nodes.length === 0) return;
+    pasteCountRef.current += 1;
+    const pasteOffset = pasteCountRef.current;
+    let pastedIds: string[] = [];
+    pushHistory((prev) => {
+      const res = pasteClipboardSelection(prev, payload, pasteOffset);
+      pastedIds = res.pastedNodeIds;
+      return res.nextDoc;
+    });
+    if (pastedIds.length > 0) {
+      setSelectedNodeIds(pastedIds);
+      setSelectedEdgeId(null);
+      showToast(`Вставлено елементів: ${pastedIds.length}`);
+    }
+  }, [pushHistory, showToast]);
+
+  const handleDuplicateSelected = useCallback(() => {
+    const ids = selectedNodeIdsRef.current;
+    if (ids.length === 0) return;
+    const payload = extractClipboardSelection(docRef.current, ids);
+    if (!payload) return;
+    let pastedIds: string[] = [];
+    pushHistory((prev) => {
+      const res = pasteClipboardSelection(prev, payload, 1);
+      pastedIds = res.pastedNodeIds;
+      return res.nextDoc;
+    });
+    if (pastedIds.length > 0) {
+      setSelectedNodeIds(pastedIds);
+      setSelectedEdgeId(null);
+      showToast(`Продубльовано елементів: ${pastedIds.length}`);
+    }
+  }, [pushHistory, showToast]);
+
+  const handleSelectAllNodes = useCallback(() => {
+    const allIds = docRef.current.nodes.map((n) => n.id);
+    if (allIds.length === 0) return;
+    setSelectedNodeIds(allIds);
+    setSelectedEdgeId(null);
+  }, []);
+
+  const handleToggleProbe = useCallback(
+    (target: { nodeId: string; pinId: string; defaultLabel: string }) => {
+      let resultAction: 'added' | 'removed' = 'added';
+      let resultLabel = target.defaultLabel;
+      pushHistory((prev) => {
+        const res = toggleProbeInDocument(prev, target);
+        resultAction = res.action;
+        resultLabel = res.label;
+        return res.nextDoc;
+      });
+      if (resultAction === 'added') {
+        panels.setShowSignalPanel(true);
+        showToast(`Зонд «${resultLabel}» додано до логічного аналізатора`);
+      } else {
+        showToast(`Зонд «${resultLabel}» знято з логічного аналізатора`);
+      }
+    },
+    [panels, pushHistory, showToast],
+  );
+
+  const handleRemoveProbe = useCallback(
+    (probeId: string) => {
+      pushHistory((prev) => {
+        const nextProbes = (prev.probes ?? []).filter((p) => p.id !== probeId);
+        return {
+          ...prev,
+          probes: nextProbes.length > 0 ? nextProbes : undefined,
+        };
+      });
+    },
+    [pushHistory],
+  );
+
+  const addNodeAtWorldCenter = useCallback(
+    (type: ComponentType, worldCenter?: { x: number; y: number }, customIcId?: string) => {
+      const curDoc = docRef.current;
+      const curCustomIcs = customIcsRef.current;
+      const icDef = customIcId ? curCustomIcs.find((c) => c.id === customIcId) : undefined;
+      const probeNode = createNodeFromCatalog(type, '_probe', { x: 0, y: 0 }, undefined, icDef);
+      const snap = (v: number) =>
+        curDoc.viewport.gridSnap ? Math.round(v / 8) * 8 : Math.round(v);
+      const pos = worldCenter
+        ? {
+            x: snap(worldCenter.x - probeNode.width / 2),
+            y: snap(worldCenter.y - probeNode.height / 2),
+          }
+        : undefined;
+      const countOfType = curDoc.nodes.filter((n) => n.type === type).length + 1;
+      const meta = STANDARD_COMPONENT_CATALOG.find((c) => c.type === type);
+      const defaultPrefix = icDef ? icDef.code : (meta?.shortLabel ?? type);
+      const idStr = `n_${type.toLowerCase()}_${Date.now().toString(36).slice(-4)}`;
+      const targetPos =
+        pos ?? findFreeCanvasPlacement(curDoc.nodes, probeNode.width, probeNode.height);
+      const newNode = createNodeFromCatalog(
+        type,
+        idStr,
+        targetPos,
+        `${defaultPrefix}_${countOfType}`,
+        icDef,
+      );
+
+      pushHistory((prev) => {
+        const existingDefs = prev.customDefinitions ?? [];
+        const nextDefs =
+          icDef && !existingDefs.some((d) => d.id === icDef.id)
+            ? [...existingDefs, icDef]
+            : existingDefs;
+        return {
+          ...prev,
+          nodes: [...prev.nodes, newNode],
+          customDefinitions: nextDefs.length > 0 ? nextDefs : prev.customDefinitions,
+        };
+      });
+      setSelectedNodeIds([newNode.id]);
+      setSelectedEdgeId(null);
+      setMobilePanelTab('workspace');
+      return newNode;
+    },
+    [pushHistory, setMobilePanelTab],
+  );
+
+  const openQuickInsertAtCursor = useCallback(() => {
+    const cursor = cursorCanvasPosRef.current;
+    if (cursor) {
+      setQuickInsertMenu({
+        clientX: cursor.clientX,
+        clientY: cursor.clientY,
+        worldPos: { x: cursor.worldX, y: cursor.worldY },
+      });
+      return;
+    }
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const vp = docRef.current.viewport;
+    const safeZoom = Math.max(0.1, Number.isFinite(vp.zoom) ? vp.zoom : 1);
+    setQuickInsertMenu({
+      clientX: Math.round(vw / 2 - 150),
+      clientY: Math.round(vh / 3),
+      worldPos: {
+        x: Math.round((vw * 0.4 - vp.panX) / safeZoom),
+        y: Math.round((vh * 0.32 - vp.panY) / safeZoom),
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (anyModalOpenRef.current) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (isProbeModeRef.current) {
+          setIsProbeMode(false);
+        } else {
+          setSelectedNodeIds([]);
+          setSelectedEdgeId(null);
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey) {
+        const lower = e.key.toLowerCase();
+        if (e.code === 'KeyC' || lower === 'c') {
+          if (selectedNodeIdsRef.current.length > 0 && !window.getSelection()?.toString()) {
+            e.preventDefault();
+            handleCopySelected();
+          }
+        } else if (e.code === 'KeyV' || lower === 'v') {
+          if (clipboardRef.current) {
+            e.preventDefault();
+            handlePasteSelected();
+          }
+        } else if (e.code === 'KeyD' || lower === 'd') {
+          if (selectedNodeIdsRef.current.length > 0) {
+            e.preventDefault();
+            handleDuplicateSelected();
+          }
+        } else if (e.code === 'KeyA' || lower === 'a') {
+          if (docRef.current.nodes.length > 0) {
+            e.preventDefault();
+            handleSelectAllNodes();
+          }
+        }
+        return;
+      }
+
+      if (e.altKey) return;
+
+      // Shift+A або '/' — відкрити швидке пошукове меню вставки елемента
+      if ((e.shiftKey && e.code === 'KeyA') || (!e.shiftKey && e.code === 'Slash')) {
+        e.preventDefault();
+        openQuickInsertAtCursor();
+        return;
+      }
+
+      if (e.shiftKey) return;
+
+      // P — швидке перемикання режиму зонда
+      if (e.code === 'KeyP') {
+        e.preventDefault();
+        setIsProbeMode((prev) => {
+          const next = !prev;
+          showToast(
+            next
+              ? 'Режим зонда увімкнено — клікніть по проводу чи виводу (P / Esc — вихід)'
+              : 'Режим зонда вимкнено',
+          );
+          return next;
+        });
+        return;
+      }
+
+      // Одноклавішні гарячі клавіші швидкої вставки елементів (працюють на EN/UK розкладці)
+      const shortcut = SHORTCUT_BY_CODE.get(e.code);
+      if (shortcut) {
+        e.preventDefault();
+        const cursor = cursorCanvasPosRef.current;
+        const created = addNodeAtWorldCenter(
+          shortcut.type,
+          cursor ? { x: cursor.worldX, y: cursor.worldY } : undefined,
+        );
+        showToast(`Додано ${created.properties.label} [${shortcut.keyLabel}]`);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    addNodeAtWorldCenter,
+    handleCopySelected,
+    handleDuplicateSelected,
+    handlePasteSelected,
+    handleSelectAllNodes,
+    openQuickInsertAtCursor,
+    showToast,
+  ]);
 
   const sourceCustomIc = useMemo(() => {
     if (!doc.metadata.tags?.includes('custom-ic')) return null;
@@ -265,19 +563,37 @@ export const EditorPage: React.FC = () => {
     [doc.nodes, doc.edges],
   );
 
-  const selectedNode = useMemo(
-    () => (selectedNodeId ? (doc.nodes.find((n) => n.id === selectedNodeId) ?? null) : null),
-    [doc.nodes, selectedNodeId],
+  const selectedNodeId =
+    selectedNodeIds.length > 0 ? selectedNodeIds[selectedNodeIds.length - 1] : null;
+
+  const selectedNodes = useMemo(() => {
+    if (selectedNodeIds.length === 0) return [];
+    const set = new Set(selectedNodeIds);
+    return doc.nodes.filter((n) => set.has(n.id));
+  }, [doc.nodes, selectedNodeIds]);
+
+  const selectedNode = selectedNodes.length === 1 ? selectedNodes[0] : null;
+
+  const selectedEdge = useMemo(
+    () => (selectedEdgeId ? (doc.edges.find((e) => e.id === selectedEdgeId) ?? null) : null),
+    [doc.edges, selectedEdgeId],
   );
+
+  const selectedEdgeSourceLabel = useMemo(() => {
+    if (!selectedEdge) return undefined;
+    const srcNode = doc.nodes.find((n) => n.id === selectedEdge.sourceNodeId);
+    const srcPin = srcNode?.pins.find((p) => p.id === selectedEdge.sourcePinId);
+    return srcNode && srcPin ? `${srcNode.properties.label}.${srcPin.name}` : undefined;
+  }, [doc.nodes, selectedEdge]);
 
   const canvasNodes = useMemo(
     () =>
-      draggingNodePos
+      draggingNodePositions
         ? doc.nodes.map((n) =>
-            n.id === draggingNodePos.nodeId ? { ...n, position: draggingNodePos.position } : n,
+            draggingNodePositions[n.id] ? { ...n, position: draggingNodePositions[n.id] } : n,
           )
         : doc.nodes,
-    [doc.nodes, draggingNodePos],
+    [doc.nodes, draggingNodePositions],
   );
 
   const detectedCustomIcPins = useMemo(() => {
@@ -340,28 +656,40 @@ export const EditorPage: React.FC = () => {
           customDefinitions: nextDefs.length > 0 ? nextDefs : prev.customDefinitions,
         };
       });
-      setSelectedNodeId(newNode.id);
+      setSelectedNodeIds([newNode.id]);
+      setSelectedEdgeId(null);
       setMobilePanelTab('workspace');
     },
     [pushHistory, setMobilePanelTab],
   );
 
-  const handleMoveNode = useCallback((nodeId: string, pos: { x: number; y: number }) => {
-    setDraggingNodePos({ nodeId, position: pos });
+  const handleMoveNodes = useCallback((positions: Record<string, { x: number; y: number }>) => {
+    setDraggingNodePositions(positions);
   }, []);
 
-  const handleMoveNodeEnd = useCallback(
-    (nodeId: string, pos: { x: number; y: number }) => {
-      setDraggingNodePos(null);
+  const handleMoveNodesEnd = useCallback(
+    (positions: Record<string, { x: number; y: number }>) => {
+      setDraggingNodePositions(null);
       setDoc(
         (prev) => ({
           ...prev,
-          nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, position: pos } : n)),
+          nodes: prev.nodes.map((n) => (positions[n.id] ? { ...n, position: positions[n.id] } : n)),
         }),
         { persist: 'immediate' },
       );
     },
     [setDoc],
+  );
+
+  const handleMoveNode = useCallback((nodeId: string, pos: { x: number; y: number }) => {
+    setDraggingNodePositions({ [nodeId]: pos });
+  }, []);
+
+  const handleMoveNodeEnd = useCallback(
+    (nodeId: string, pos: { x: number; y: number }) => {
+      handleMoveNodesEnd({ [nodeId]: pos });
+    },
+    [handleMoveNodesEnd],
   );
 
   const handleConnectPins = useCallback(
@@ -438,10 +766,12 @@ export const EditorPage: React.FC = () => {
       ...prev,
       nodes: [],
       edges: [],
+      probes: undefined,
     }));
-    setSelectedNodeId(null);
+    setSelectedNodeIds([]);
     setSelectedEdgeId(null);
-    setDraggingNodePos(null);
+    setDraggingNodePositions(null);
+    setIsProbeMode(false);
     markWaveformsCleared();
     showToast('Полотно схеми очищено (Ctrl+Z для скасування).');
   };
@@ -624,6 +954,14 @@ export const EditorPage: React.FC = () => {
         canRedo={canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
+        selectedCount={selectedNodeIds.length}
+        canPaste={Boolean(clipboard && clipboard.nodes.length > 0)}
+        onCopySelected={handleCopySelected}
+        onPasteSelected={handlePasteSelected}
+        onDeleteSelected={handleDeleteSelectedNodes}
+        isProbeMode={isProbeMode}
+        probeCount={doc.probes?.length ?? 0}
+        onToggleProbeMode={() => setIsProbeMode((v) => !v)}
         canClearCanvas={doc.nodes.length > 0 || doc.edges.length > 0}
         onClearCanvas={handleClearCanvas}
         showLeftPanel={panels.showLeftPanel && panels.maximizedWindow !== 'workspace'}
@@ -847,14 +1185,31 @@ export const EditorPage: React.FC = () => {
                   nodePinStates={snapshot.nodePinStates}
                   edgeStates={snapshot.edgeStates}
                   selectedNodeId={selectedNodeId}
+                  selectedNodeIds={selectedNodeIds}
                   selectedEdgeId={selectedEdgeId}
+                  probes={doc.probes}
+                  isProbeMode={isProbeMode}
                   pendingPaletteDrag={pendingPaletteDrag}
                   customDefinitions={customIcs}
-                  onSelectNode={setSelectedNodeId}
+                  onSelectNode={(nextId) => setSelectedNodeIds(nextId ? [nextId] : [])}
+                  onSelectNodes={setSelectedNodeIds}
                   onSelectEdge={setSelectedEdgeId}
                   onMoveNode={handleMoveNode}
                   onMoveNodeEnd={handleMoveNodeEnd}
+                  onMoveNodes={handleMoveNodes}
+                  onMoveNodesEnd={handleMoveNodesEnd}
                   onConnectPins={handleConnectPins}
+                  onToggleProbe={handleToggleProbe}
+                  onCanvasContextMenu={({ clientX, clientY, worldX, worldY }) => {
+                    setQuickInsertMenu({
+                      clientX,
+                      clientY,
+                      worldPos: { x: worldX, y: worldY },
+                    });
+                  }}
+                  onCursorWorldMove={(pos) => {
+                    cursorCanvasPosRef.current = pos;
+                  }}
                   onDropCatalogType={handleDropCatalogType}
                   onToggleSwitch={handleToggleSwitch}
                   onToggleDipBit={handleToggleDipBit}
@@ -989,6 +1344,10 @@ export const EditorPage: React.FC = () => {
                     samples={waveforms}
                     currentTimeNs={snapshot.currentTimeNs}
                     isRunning={isRunning}
+                    probes={doc.probes}
+                    isProbeMode={isProbeMode}
+                    onToggleProbeMode={() => setIsProbeMode((v) => !v)}
+                    onRemoveProbe={handleRemoveProbe}
                   />
                 </div>
               </section>
@@ -1033,13 +1392,19 @@ export const EditorPage: React.FC = () => {
             <div className="win95-window flex flex-1 flex-col overflow-hidden min-h-0">
               <div className="win95-titlebar flex items-center justify-between gap-1 px-2.5 py-1">
                 <span className="truncate text-xs font-bold">
-                  {selectedNode ? 'ВЛАСТИВОСТІ ЕЛЕМЕНТА' : 'ВЛАСТИВОСТІ ТА АНАЛІЗ'}
+                  {selectedNodes.length > 1
+                    ? 'ГРУПОВЕ ВИДІЛЕННЯ'
+                    : selectedNode
+                      ? 'ВЛАСТИВОСТІ ЕЛЕМЕНТА'
+                      : 'ВЛАСТИВОСТІ ТА АНАЛІЗ'}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-xs font-bold tabular-nums text-win-highlight">
-                    {selectedNode
-                      ? selectedNode.properties.label
-                      : `${doc.nodes.length} ел. • ${doc.edges.length} ліній`}
+                    {selectedNodes.length > 1
+                      ? `${selectedNodes.length} ел.`
+                      : selectedNode
+                        ? selectedNode.properties.label
+                        : `${doc.nodes.length} ел. • ${doc.edges.length} ліній`}
                   </span>
                   <button
                     type="button"
@@ -1055,12 +1420,21 @@ export const EditorPage: React.FC = () => {
               <div className="flex-1 overflow-y-auto p-2 bg-win-bg">
                 <PropertyInspector
                   node={selectedNode}
+                  selectedNodes={selectedNodes}
                   pinStates={selectedNode ? snapshot.nodePinStates[selectedNode.id] : undefined}
                   timingReport={timingReport}
                   nodeCount={doc.nodes.length}
                   edgeCount={doc.edges.length}
                   selectedEdgeId={selectedEdgeId}
+                  selectedEdge={selectedEdge}
+                  selectedEdgeSourceLabel={selectedEdgeSourceLabel}
+                  probes={doc.probes}
                   onDeleteSelectedEdge={handleDeleteSelectedEdge}
+                  onDeleteSelectedNodes={handleDeleteSelectedNodes}
+                  onCopySelectedNodes={handleCopySelected}
+                  onDuplicateSelectedNodes={handleDuplicateSelected}
+                  onClearSelection={() => setSelectedNodeIds([])}
+                  onToggleProbe={handleToggleProbe}
                   onOpenTruthTable={handleOpenTruthTable}
                   onChangeProperties={handleChangeNodeProperties}
                   onDeleteNode={handleDeleteNodeById}
@@ -1070,6 +1444,19 @@ export const EditorPage: React.FC = () => {
           </aside>
         )}
       </div>
+
+      {quickInsertMenu && (
+        <QuickInsertMenu
+          clientX={quickInsertMenu.clientX}
+          clientY={quickInsertMenu.clientY}
+          customIcs={customIcs}
+          onSelect={(type, customIcId) => {
+            const created = addNodeAtWorldCenter(type, quickInsertMenu.worldPos, customIcId);
+            showToast(`Вставлено ${created.properties.label}`);
+          }}
+          onClose={() => setQuickInsertMenu(null)}
+        />
+      )}
 
       <EditorModals
         formId={formId}

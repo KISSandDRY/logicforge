@@ -127,6 +127,24 @@ export interface CircuitViewport {
   gridSnap: boolean;
 }
 
+/**
+ * Користувацький зонд логічного аналізатора, прикріплений до будь-якого вузла/виводу
+ * (зокрема проміжного вентиля або внутрішнього провідника).
+ */
+export interface WaveformProbe {
+  id: string;
+  label: string;
+  nodeId: string;
+  pinId: string;
+  color?: string;
+}
+
+export const PROBE_CHANNEL_PREFIX = 'Зонд: ';
+
+export function formatProbeChannelKey(probe: Pick<WaveformProbe, 'label'>): string {
+  return `${PROBE_CHANNEL_PREFIX}${probe.label}`;
+}
+
 export interface CircuitMetadata {
   schemaVersion: '1.0.0';
   title: string;
@@ -146,6 +164,7 @@ export interface CircuitDocument {
   nodes: CircuitNodeData[];
   edges: CircuitEdgeData[];
   customDefinitions?: CustomICDefinition[];
+  probes?: WaveformProbe[];
 }
 
 export interface CustomICDefinition {

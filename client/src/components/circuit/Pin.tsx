@@ -1,4 +1,5 @@
 import React from 'react';
+import { Crosshair } from 'lucide-react';
 import type { LogicState, PinDefinition } from '@logicforge/shared-types';
 import { LogicBadge } from '../ui/LogicBadge';
 
@@ -16,8 +17,10 @@ export interface PinProps {
   labelPlacement?: 'inside-box' | 'above-lead';
   highlighted?: boolean;
   interactive?: boolean;
+  isProbed?: boolean;
   onPinClick?: (pin: PinDefinition, e: React.PointerEvent) => void;
   onToggleInputState?: (pin: PinDefinition) => void;
+  onToggleProbe?: (pin: PinDefinition) => void;
 }
 
 export const Pin: React.FC<PinProps> = ({
@@ -27,8 +30,10 @@ export const Pin: React.FC<PinProps> = ({
   labelPlacement = 'inside-box',
   highlighted = false,
   interactive = true,
+  isProbed = false,
   onPinClick,
   onToggleInputState,
+  onToggleProbe,
 }) => {
   const current = state ?? pin.state ?? 'Z';
   const palette = PIN_STATE_COLORS[current] ?? PIN_STATE_COLORS.Z;
@@ -51,6 +56,27 @@ export const Pin: React.FC<PinProps> = ({
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          {mode === 'inspector' && onToggleProbe && (
+            <button
+              type="button"
+              data-testid={`inspector-pin-probe-${pin.id}`}
+              aria-pressed={isProbed}
+              onClick={() => onToggleProbe(pin)}
+              title={
+                isProbed
+                  ? `Зняти зонд із виводу ${pin.name}`
+                  : `Поставити зонд аналізатора на вивід ${pin.name}`
+              }
+              className={`${
+                isProbed
+                  ? 'win95-button-pressed bg-win-navy text-win-highlight'
+                  : 'win95-button text-win-ink'
+              } inline-flex min-h-6 items-center gap-1 px-1.5 py-0.5 text-[11px] font-bold touch-manipulation`}
+            >
+              <Crosshair className="h-3 w-3" aria-hidden="true" />
+              <span>{isProbed ? 'Зонд' : '+Зонд'}</span>
+            </button>
+          )}
           {onToggleInputState && pin.direction === 'INPUT' && (
             <button
               type="button"

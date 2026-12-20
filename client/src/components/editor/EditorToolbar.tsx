@@ -1,6 +1,9 @@
 import React from 'react';
 import {
   Box,
+  ClipboardPaste,
+  Copy,
+  Crosshair,
   Download,
   Edit2,
   Lock,
@@ -39,6 +42,14 @@ export interface EditorToolbarProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  selectedCount?: number;
+  canPaste?: boolean;
+  onCopySelected?: () => void;
+  onPasteSelected?: () => void;
+  onDeleteSelected?: () => void;
+  isProbeMode?: boolean;
+  probeCount?: number;
+  onToggleProbeMode?: () => void;
   canClearCanvas: boolean;
   onClearCanvas: () => void;
   showLeftPanel: boolean;
@@ -74,6 +85,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = React.memo(
     canRedo,
     onUndo,
     onRedo,
+    selectedCount = 0,
+    canPaste = false,
+    onCopySelected,
+    onPasteSelected,
+    onDeleteSelected,
+    isProbeMode = false,
+    probeCount = 0,
+    onToggleProbeMode,
     canClearCanvas,
     onClearCanvas,
     showLeftPanel,
@@ -202,6 +221,65 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = React.memo(
           title="Повторити (Ctrl+Y)"
           icon={<Redo2 className="h-3.5 w-3.5" />}
         />
+
+        {onCopySelected && (
+          <Button
+            data-testid="btn-copy-selected"
+            variant="secondary"
+            size="xs"
+            disabled={selectedCount === 0}
+            onClick={onCopySelected}
+            aria-label="Копіювати обрані елементи (Ctrl+C)"
+            title="Копіювати обрані елементи (Ctrl+C)"
+            icon={<Copy className="h-3.5 w-3.5" />}
+          />
+        )}
+        {onPasteSelected && (
+          <Button
+            data-testid="btn-paste-selected"
+            variant="secondary"
+            size="xs"
+            disabled={!canPaste}
+            onClick={onPasteSelected}
+            aria-label="Вставити скопійовані елементи (Ctrl+V)"
+            title="Вставити скопійовані елементи (Ctrl+V)"
+            icon={<ClipboardPaste className="h-3.5 w-3.5" />}
+          />
+        )}
+        {onDeleteSelected && selectedCount > 0 && (
+          <Button
+            data-testid="btn-delete-selected"
+            variant="danger"
+            size="xs"
+            onClick={onDeleteSelected}
+            title={`Видалити обрані елементи (${selectedCount}) (Del)`}
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+          >
+            {selectedCount}
+          </Button>
+        )}
+        {onToggleProbeMode && (
+          <button
+            type="button"
+            data-testid="btn-probe-mode"
+            aria-pressed={isProbeMode}
+            onClick={onToggleProbeMode}
+            title={
+              isProbeMode
+                ? 'Режим зонда увімкнено: клікніть по будь-якому проводу або виводу (Esc — вихід)'
+                : 'Режим зонда: клік по проміжному проводу чи виводу додає сигнал у логічний аналізатор'
+            }
+            className={`inline-flex min-h-7 items-center gap-1 px-2 py-0.5 text-xs font-bold touch-manipulation focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
+              isProbeMode
+                ? 'win95-button-pressed bg-win-navy text-win-highlight'
+                : 'win95-button text-win-ink'
+            }`}
+          >
+            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Зонд{probeCount > 0 ? ` (${probeCount})` : ''}</span>
+          </button>
+        )}
+
         <Button
           data-testid="btn-clear-canvas"
           variant="outline"

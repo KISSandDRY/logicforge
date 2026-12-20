@@ -1,6 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Lock, Unlock, ZoomIn, ZoomOut } from 'lucide-react';
-import type { LogicState, WaveformSample } from '@logicforge/shared-types';
+import { Activity, Crosshair, Lock, Unlock, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  PROBE_CHANNEL_PREFIX,
+  formatProbeChannelKey,
+  type LogicState,
+  type WaveformProbe,
+  type WaveformSample,
+} from '@logicforge/shared-types';
 import { usePinchWheelZoom } from '../../hooks/usePinchWheelZoom';
 import { LogicBadge } from '../ui/LogicBadge';
 
@@ -11,6 +17,10 @@ interface WaveformPanelProps {
   currentTimeNs: number;
   isRunning?: boolean;
   compact?: boolean;
+  probes?: WaveformProbe[];
+  isProbeMode?: boolean;
+  onToggleProbeMode?: () => void;
+  onRemoveProbe?: (probeId: string) => void;
 }
 
 export interface WaveformTick {
@@ -160,7 +170,16 @@ export function computeVisibleWaveformTicks(
 }
 
 export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
-  ({ samples, currentTimeNs, isRunning = false, compact = false }) => {
+  ({
+    samples,
+    currentTimeNs,
+    isRunning = false,
+    compact = false,
+    probes = [],
+    isProbeMode = false,
+    onToggleProbeMode,
+    onRemoveProbe,
+  }) => {
     const [timeZoom, setTimeZoom] = useState<number>(1);
     const [followSignal, setFollowSignal] = useState<boolean>(true);
     const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -187,10 +206,20 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
     }, [samples.length]);
 
     const latest = samples[samples.length - 1];
+    const probeByChannelKey = useMemo(() => {
+      const map = new Map<string, WaveformProbe>();
+      for (const p of probes) {
+        map.set(formatProbeChannelKey(p), p);
+      }
+      return map;
+    }, [probes]);
+
     const channelNames = useMemo(() => {
       if (!latest) return [];
-      return Object.keys(latest.signals).slice(0, compact ? 5 : 12);
-    }, [latest, compact]);
+      const keys = Object.keys(latest.signals);
+      const limit = compact ? 5 : 24;
+      return keys.slice(0, limit);
+    }, [latest, latest?.signals, compact, probes]);
 
     useEffect(() => {
       const el = viewportRef.current;
@@ -333,16 +362,34 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
       return (
         <div
           data-testid="waveform-empty-state"
-          className="win95-inset flex h-full items-center justify-center bg-win-canvas p-3 text-center text-xs font-bold text-win-muted"
+          className="win95-inset flex h-full flex-col items-center justify-center gap-2 bg-win-canvas p-3 text-center text-xs font-bold text-win-muted"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(0,0,0,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.045) 1px, transparent 1px)',
             backgroundSize: '40px 32px',
           }}
         >
-          {samples.length === 0
-            ? 'Логічний аналізатор порожній (t = 0 нс). Натисніть «Старт» або «Крок» для відображення сигналу.'
-            : 'Додайте перемикачі, тактовий генератор або світлодіоди для побудови часової осцилограми.'}
+          <span>
+            {samples.length === 0
+              ? 'Логічний аналізатор порожній (t = 0 нс). Натисніть «Старт» або «Крок» для відображення сигналу.'
+              : 'Додайте перемикачі, тактовий генератор, світлодіоди або зонди для побудови часової осцилограми.'}
+          </span>
+          {!compact && onToggleProbeMode && (
+            <button
+              type="button"
+              data-testid="waveform-probe-toggle"
+              aria-pressed={isProbeMode}
+              onClick={onToggleProbeMode}
+              className={`${
+                isProbeMode
+                  ? 'win95-button-pressed bg-win-navy text-win-highlight'
+                  : 'win95-button text-win-ink'
+              } inline-flex min-h-7 items-center gap-1.5 px-2.5 py-1 text-xs font-bold touch-manipulation`}
+            >
+              <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isProbeMode ? 'Зонд активний (клікніть по вузлу)' : 'Поставити зонд'}</span>
+            </button>
+          )}
         </div>
       );
     }
@@ -416,6 +463,28 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
             </div>
 
             <div className="flex items-center gap-1">
+              {onToggleProbeMode && (
+                <button
+                  type="button"
+                  data-testid="waveform-probe-toggle"
+                  aria-pressed={isProbeMode}
+                  onClick={onToggleProbeMode}
+                  className={`${
+                    isProbeMode
+                      ? 'win95-button-pressed bg-win-navy text-win-highlight font-bold'
+                      : 'win95-button text-win-ink font-bold'
+                  } mr-1 inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center gap-1 px-2 py-0.5 text-xs touch-manipulation`}
+                  title={
+                    isProbeMode
+                      ? 'Режим зонда увімкнено: клікніть по будь-якому проводу або елементу на схемі (Esc — вихід)'
+                      : 'Додати зонд на проміжний вузол або провід для відображення на осцилограмі'
+                  }
+                >
+                  <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Зонд{probes.length > 0 ? ` (${probes.length})` : ''}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 data-testid="waveform-follow-toggle"
@@ -480,18 +549,56 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
             </div>
 
             <div className="divide-y divide-win-shadow border-b border-win-shadow">
-              {channelNames.map((ch) => (
-                <div
-                  key={ch}
-                  style={{ height: `${rowHeight}px` }}
-                  className="flex items-center justify-between gap-1.5 px-2 text-xs bg-win-surface"
-                >
-                  <span className="truncate font-mono text-xs font-bold text-win-ink" title={ch}>
-                    {ch}
-                  </span>
-                  <LogicBadge state={inspectedSample?.signals[ch] ?? 'Z'} compact />
-                </div>
-              ))}
+              {channelNames.map((ch) => {
+                const probe = probeByChannelKey.get(ch);
+                const isCustomProbe = Boolean(probe) || ch.startsWith(PROBE_CHANNEL_PREFIX);
+                const displayName = ch.startsWith(PROBE_CHANNEL_PREFIX)
+                  ? ch.slice(PROBE_CHANNEL_PREFIX.length)
+                  : ch;
+                return (
+                  <div
+                    key={ch}
+                    data-testid={isCustomProbe ? 'waveform-probe-channel' : 'waveform-channel'}
+                    style={{ height: `${rowHeight}px` }}
+                    className={`flex items-center justify-between gap-1 px-2 text-xs ${
+                      isCustomProbe ? 'bg-[#eef4fb]' : 'bg-win-surface'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1 min-w-0">
+                      {isCustomProbe && (
+                        <span
+                          className="inline-block h-2 w-2 shrink-0 border border-black"
+                          style={{ backgroundColor: probe?.color ?? '#0b5394' }}
+                          title="Користувацький зонд проміжного вузла"
+                        />
+                      )}
+                      <span
+                        className={`truncate font-mono text-xs font-bold ${
+                          isCustomProbe ? 'text-win-navy' : 'text-win-ink'
+                        }`}
+                        title={ch}
+                      >
+                        {displayName}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <LogicBadge state={inspectedSample?.signals[ch] ?? 'Z'} compact />
+                      {probe && onRemoveProbe && !compact && (
+                        <button
+                          type="button"
+                          data-testid={`remove-probe-${probe.id}`}
+                          aria-label={`Зняти зонд ${probe.label}`}
+                          title={`Зняти зонд ${probe.label}`}
+                          onClick={() => onRemoveProbe(probe.id)}
+                          className="win95-button inline-flex h-5 w-5 items-center justify-center p-0 text-win-ink hover:text-logic-x"
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div className="flex-1 bg-win-bg" />
           </div>
@@ -652,7 +759,10 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
                 }
 
                 const lastSt = effectiveSamples[effectiveSamples.length - 1]?.signals[ch] ?? '0';
-                const stroke = '#000000';
+                const probe = probeByChannelKey.get(ch);
+                const isCustomProbe = Boolean(probe) || ch.startsWith(PROBE_CHANNEL_PREFIX);
+                const stroke = isCustomProbe ? (probe?.color ?? '#0b5394') : '#000000';
+                const highFill = isCustomProbe ? (probe?.color ?? '#0b5394') : '#000000';
 
                 return (
                   <g key={ch}>
@@ -689,8 +799,8 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
                         y={yHigh}
                         width={rect.w}
                         height={Math.max(2, yLow - yHigh)}
-                        fill="#000000"
-                        fillOpacity={0.055}
+                        fill={highFill}
+                        fillOpacity={isCustomProbe ? 0.1 : 0.055}
                         className="pointer-events-none"
                       />
                     ))}

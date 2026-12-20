@@ -4,6 +4,7 @@ import {
   CircuitSimulator,
   PRESET_CIRCUITS,
   createNodeFromCatalog,
+  formatProbeChannelKey,
   generateEngineeringReport,
   sanitizeAndValidateCircuitDocument,
   synthesizeTruthTable,
@@ -388,5 +389,125 @@ describe('Hardening, Bug Fixes & Edge-Case Regressions', () => {
     expect(() => sanitizeAndValidateCircuitDocument(selfDoc, { strictPinRefs: true })).toThrow(
       CircuitImportValidationError,
     );
+  });
+
+  it('records intermediate gate probes in waveform history and syncs probes without resetting simulation time', () => {
+    const swA = createNodeFromCatalog('INPUT_SWITCH', 'sw_a', { x: 0, y: 0 }, 'A');
+    const swB = createNodeFromCatalog('INPUT_SWITCH', 'sw_b', { x: 0, y: 80 }, 'B');
+    const xorGate = createNodeFromCatalog('XOR', 'xor_mid', { x: 160, y: 20 }, 'XOR1');
+    const notGate = createNodeFromCatalog('NOT', 'not_out', { x: 320, y: 20 }, 'NOT1');
+    const led = createNodeFromCatalog('LED', 'led_y', { x: 460, y: 20 }, 'Y');
+
+    const doc: CircuitDocument = {
+      ...makeBaseDoc(
+        [swA, swB, xorGate, notGate, led],
+        [
+          {
+            id: 'e1',
+            sourceNodeId: 'sw_a',
+            sourcePinId: 'OUT',
+            targetNodeId: 'xor_mid',
+            targetPinId: 'A',
+            signalState: '0',
+          },
+          {
+            id: 'e2',
+            sourceNodeId: 'sw_b',
+            sourcePinId: 'OUT',
+            targetNodeId: 'xor_mid',
+            targetPinId: 'B',
+            signalState: '0',
+          },
+          {
+            id: 'e3',
+            sourceNodeId: 'xor_mid',
+            sourcePinId: 'Y',
+            targetNodeId: 'not_out',
+            targetPinId: 'A',
+            signalState: '0',
+          },
+          {
+            id: 'e4',
+            sourceNodeId: 'not_out',
+            sourcePinId: 'Y',
+            targetNodeId: 'led_y',
+            targetPinId: 'IN',
+            signalState: '1',
+          },
+        ],
+      ),
+      probes: [
+        {
+          id: 'p_xor',
+          label: 'XOR1.Y',
+          nodeId: 'xor_mid',
+          pinId: 'Y',
+          color: '#0b5394',
+        },
+      ],
+    };
+
+    const probeKey = formatProbeChannelKey({ label: 'XOR1.Y' });
+    const sim = new CircuitSimulator(doc);
+    sim.settleCombinational(100);
+    const initialHistory = sim.getWaveformHistory();
+    expect(initialHistory[initialHistory.length - 1].signals[probeKey]).toBe('0');
+
+    // Toggle input A -> 1, advance time so intermediate XOR1.Y flips to 1
+    sim.setInputState('sw_a', '1');
+    const snapAfter = sim.advanceBy(50);
+    expect(snapAfter.currentTimeNs).toBe(50);
+    const afterHistory = sim.getWaveformHistory();
+    expect(afterHistory[afterHistory.length - 1].signals[probeKey]).toBe('1');
+
+    // Add a second intermediate probe on NOT1.Y live via syncCircuit without resetting t = 50ns
+    const prevLatestRef = afterHistory[afterHistory.length - 1];
+    const secondProbeKey = formatProbeChannelKey({ label: 'NOT1.Y' });
+    const syncedSnap = sim.syncCircuit({
+      ...doc,
+      probes: [
+        ...(doc.probes ?? []),
+        { id: 'p_not', label: 'NOT1.Y', nodeId: 'not_out', pinId: 'Y', color: '#b45309' },
+      ],
+    });
+    expect(syncedSnap.currentTimeNs).toBe(50);
+    const syncedHistory = sim.getWaveformHistory();
+    const afterAddRef = syncedHistory[syncedHistory.length - 1];
+    // Must replace the latest sample object immutably so UI memoization updates immediately
+    expect(afterAddRef).not.toBe(prevLatestRef);
+    expect(afterAddRef.signals[secondProbeKey]).toBe('0');
+
+    // Remove the first probe live via syncCircuit and ensure its channel disappears immediately
+    sim.syncCircuit({
+      ...doc,
+      probes: [{ id: 'p_not', label: 'NOT1.Y', nodeId: 'not_out', pinId: 'Y', color: '#b45309' }],
+    });
+    const afterRemoveHistory = sim.getWaveformHistory();
+    expect(afterRemoveHistory[afterRemoveHistory.length - 1]).not.toBe(afterAddRef);
+    expect(afterRemoveHistory.every((s) => !(probeKey in s.signals))).toBe(true);
+    expect(afterRemoveHistory[afterRemoveHistory.length - 1].signals[secondProbeKey]).toBe('0');
+  });
+
+  it('sanitizes circuit probes by keeping valid probes and pruning dangling or duplicate entries', () => {
+    const sw = createNodeFromCatalog('INPUT_SWITCH', 'sw_1', { x: 0, y: 0 }, 'A');
+    const gate = createNodeFromCatalog('NOT', 'not_1', { x: 140, y: 0 }, 'N1');
+    const rawDoc: CircuitDocument = {
+      ...makeBaseDoc([sw, gate], []),
+      probes: [
+        { id: 'p1', label: 'N1.Y', nodeId: 'not_1', pinId: 'Y' },
+        { id: 'p_dup_target', label: 'N1.Y_2', nodeId: 'not_1', pinId: 'Y' },
+        { id: 'p_bad_node', label: 'GHOST.Y', nodeId: 'missing_node', pinId: 'Y' },
+        { id: 'p_bad_pin', label: 'N1.NOPE', nodeId: 'not_1', pinId: 'NON_EXISTENT' },
+      ],
+    };
+
+    const sanitized = sanitizeAndValidateCircuitDocument(rawDoc, { strictPinRefs: true });
+    expect(sanitized.probes).toHaveLength(1);
+    expect(sanitized.probes?.[0]).toMatchObject({
+      id: 'p1',
+      label: 'N1.Y',
+      nodeId: 'not_1',
+      pinId: 'Y',
+    });
   });
 });

@@ -116,11 +116,13 @@ export function useSimulationPlayback({
   const syncedTopologyRef = useRef<{
     nodes: CircuitDocument['nodes'];
     edges: CircuitDocument['edges'];
+    probes: CircuitDocument['probes'];
     docCustomDefs: CircuitDocument['customDefinitions'];
     customDefs: CustomICDefinition[] | undefined;
   }>({
     nodes: doc.nodes,
     edges: doc.edges,
+    probes: doc.probes,
     docCustomDefs: doc.customDefinitions,
     customDefs: customDefinitions,
   });
@@ -143,6 +145,7 @@ export function useSimulationPlayback({
       syncedTopologyRef.current = {
         nodes: doc.nodes,
         edges: doc.edges,
+        probes: doc.probes,
         docCustomDefs: doc.customDefinitions,
         customDefs: customDefinitions,
       };
@@ -156,21 +159,28 @@ export function useSimulationPlayback({
       if (
         prev.nodes === doc.nodes &&
         prev.edges === doc.edges &&
+        prev.probes === doc.probes &&
         prev.docCustomDefs === doc.customDefinitions &&
         prev.customDefs === customDefinitions
       ) {
         return;
       }
+      const probesChanged = prev.probes !== doc.probes;
+      const probeAdded = (doc.probes?.length ?? 0) > (prev.probes?.length ?? 0);
       syncedTopologyRef.current = {
         nodes: doc.nodes,
         edges: doc.edges,
+        probes: doc.probes,
         docCustomDefs: doc.customDefinitions,
         customDefs: customDefinitions,
       };
+      if (probeAdded) {
+        analyzerClearedRef.current = false;
+      }
       const mergedDoc = mergeDocumentCustomIcs(doc, customDefinitions);
       const snap = simRef.current.syncCircuit(mergedDoc);
       setSnapshot(snap);
-      if (!analyzerClearedRef.current) {
+      if (!analyzerClearedRef.current || probesChanged) {
         setWaveforms([...simRef.current.getWaveformHistory()]);
       }
     }
@@ -187,6 +197,7 @@ export function useSimulationPlayback({
       syncedTopologyRef.current = {
         nodes: nextDoc.nodes,
         edges: nextDoc.edges,
+        probes: nextDoc.probes,
         docCustomDefs: nextDoc.customDefinitions,
         customDefs: customDefinitions,
       };

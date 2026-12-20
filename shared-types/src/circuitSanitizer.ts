@@ -16,6 +16,7 @@ export const CIRCUIT_LIMITS = {
   MAX_PINS_PER_NODE: 32,
   MAX_WAYPOINTS_PER_EDGE: 64,
   MAX_CUSTOM_DEFS: 50,
+  MAX_PROBES: 32,
   MAX_TAGS: 20,
   MAX_LABEL_LENGTH: 80,
   MAX_TITLE_LENGTH: 200,
@@ -171,6 +172,14 @@ export const customIcDefinitionSchema = z.object({
   }),
 });
 
+export const waveformProbeSchema = z.object({
+  id: z.string().min(1).max(128),
+  label: z.string().min(1).max(CIRCUIT_LIMITS.MAX_LABEL_LENGTH),
+  nodeId: z.string().min(1).max(128),
+  pinId: z.string().min(1).max(64),
+  color: z.string().max(32).optional(),
+});
+
 export const circuitDocumentSchema = z.object({
   metadata: z.object({
     schemaVersion: z.literal('1.0.0'),
@@ -193,6 +202,7 @@ export const circuitDocumentSchema = z.object({
     .array(customIcDefinitionSchema)
     .max(CIRCUIT_LIMITS.MAX_CUSTOM_DEFS)
     .optional(),
+  probes: z.array(waveformProbeSchema).max(CIRCUIT_LIMITS.MAX_PROBES).optional(),
 });
 
 export interface SanitizeCircuitOptions {
@@ -258,6 +268,26 @@ export function sanitizeAndValidateCircuitDocument(
   const normalized = normalizeCircuitNodesWithCatalog(doc);
 
   validateGraphIntegrity(normalized.nodes, normalized.edges, strictPinRefs, 'Головна схема');
+
+  if (normalized.probes && normalized.probes.length > 0) {
+    const validPinsByNode = new Map<string, Set<string>>();
+    for (const node of normalized.nodes) {
+      validPinsByNode.set(node.id, new Set(node.pins.map((p) => p.id)));
+    }
+    const seenTarget = new Set<string>();
+    const seenIds = new Set<string>();
+    const cleanedProbes = normalized.probes.filter((probe) => {
+      const pins = validPinsByNode.get(probe.nodeId);
+      if (!pins || !pins.has(probe.pinId)) return false;
+      const targetKey = `${probe.nodeId}::${probe.pinId}`;
+      if (seenTarget.has(targetKey) || seenIds.has(probe.id)) return false;
+      seenTarget.add(targetKey);
+      seenIds.add(probe.id);
+      return true;
+    });
+    normalized.probes = cleanedProbes.length > 0 ? cleanedProbes : undefined;
+  }
+
   if (normalized.customDefinitions) {
     const seenIcIds = new Set<string>();
     for (const ic of normalized.customDefinitions) {

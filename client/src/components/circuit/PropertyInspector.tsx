@@ -1,12 +1,14 @@
 import React, { useId } from 'react';
-import { Trash2, Clock, Table2, Activity } from 'lucide-react';
+import { Trash2, Clock, Table2, Activity, Copy, Crosshair, Layers } from 'lucide-react';
 import {
   computeTimer555Intervals,
   getCatalogItem,
+  type CircuitEdgeData,
   type CircuitNodeData,
   type LogicState,
   type NodeProperties,
   type StaticTimingReport,
+  type WaveformProbe,
 } from '@logicforge/shared-types';
 import { Button } from '../ui/Button';
 import { MathFormula, MathVar } from '../ui/MathFormula';
@@ -17,15 +19,24 @@ import { Pin } from './Pin';
 
 export interface PropertyInspectorProps {
   node: CircuitNodeData | null;
+  selectedNodes?: CircuitNodeData[];
   pinStates?: Record<string, LogicState>;
   timingReport?: StaticTimingReport;
   nodeCount?: number;
   edgeCount?: number;
   selectedEdgeId?: string | null;
+  selectedEdge?: CircuitEdgeData | null;
+  selectedEdgeSourceLabel?: string;
+  probes?: WaveformProbe[];
   readOnly?: boolean;
   onChangeProperties?: (nodeId: string, patch: Partial<NodeProperties>) => void;
   onDeleteNode?: (nodeId: string) => void;
+  onDeleteSelectedNodes?: () => void;
+  onCopySelectedNodes?: () => void;
+  onDuplicateSelectedNodes?: () => void;
+  onClearSelection?: () => void;
   onDeleteSelectedEdge?: () => void;
+  onToggleProbe?: (target: { nodeId: string; pinId: string; defaultLabel: string }) => void;
   onOpenTruthTable?: () => void;
   onTogglePinTestState?: (pinId: string) => void;
 }
@@ -33,21 +44,117 @@ export interface PropertyInspectorProps {
 export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
   ({
     node,
+    selectedNodes = [],
     pinStates,
     timingReport,
     nodeCount,
     edgeCount,
     selectedEdgeId,
+    selectedEdge,
+    selectedEdgeSourceLabel,
+    probes = [],
     readOnly = false,
     onChangeProperties,
     onDeleteNode,
+    onDeleteSelectedNodes,
+    onCopySelectedNodes,
+    onDuplicateSelectedNodes,
+    onClearSelection,
     onDeleteSelectedEdge,
+    onToggleProbe,
     onOpenTruthTable,
     onTogglePinTestState,
   }) => {
     const formId = useId();
 
+    if (selectedNodes.length > 1) {
+      return (
+        <div className="space-y-2.5 text-win-ink" data-testid="inspector-multi-selection">
+          <div className="win95-outset p-2.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-win-ink">
+                <Layers className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
+                <span>Групове виділення</span>
+              </div>
+              <span className="win95-statusbar-cell px-2 py-0.5 font-mono text-xs font-bold text-win-navy">
+                {selectedNodes.length} ел.
+              </span>
+            </div>
+
+            {!readOnly && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {onCopySelectedNodes && (
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={onCopySelectedNodes}
+                    icon={<Copy className="h-3.5 w-3.5" />}
+                  >
+                    Копіювати
+                  </Button>
+                )}
+                {onDuplicateSelectedNodes && (
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={onDuplicateSelectedNodes}
+                    icon={<Copy className="h-3.5 w-3.5 text-win-navy" />}
+                  >
+                    Дублювати
+                  </Button>
+                )}
+                {onDeleteSelectedNodes && (
+                  <Button
+                    variant="danger"
+                    size="xs"
+                    className="col-span-2"
+                    onClick={onDeleteSelectedNodes}
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                  >
+                    Видалити обрані ({selectedNodes.length})
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="win95-inset max-h-56 overflow-y-auto bg-win-highlight p-1.5 space-y-1">
+              {selectedNodes.map((item) => (
+                <div
+                  key={item.id}
+                  className="win95-statusbar-cell flex items-center justify-between gap-2 px-2 py-1 text-xs"
+                >
+                  <span className="truncate font-mono font-bold text-win-ink">
+                    {item.properties.label}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] text-win-muted">{item.type}</span>
+                </div>
+              ))}
+            </div>
+
+            {onClearSelection && (
+              <Button variant="outline" size="xs" className="w-full" onClick={onClearSelection}>
+                Зняти виділення (Esc)
+              </Button>
+            )}
+          </div>
+
+          <div className="win95-inset bg-win-surface p-2.5 text-xs text-win-muted space-y-1">
+            <div className="font-bold text-win-ink">Гарячі клавіші групи</div>
+            <p className="leading-relaxed font-mono text-[11px]">
+              Ctrl+C — копіювати • Ctrl+V — вставити • Ctrl+D — дублювати • Del — видалити •
+              Перетягування будь-якого елемента рухає всю групу.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     if (!node) {
+      const edgeProbed = selectedEdge
+        ? probes.some(
+            (p) => p.nodeId === selectedEdge.sourceNodeId && p.pinId === selectedEdge.sourcePinId,
+          )
+        : false;
       return (
         <div className="space-y-2.5 text-win-ink" data-testid="inspector-circuit-overview">
           <div className="win95-outset p-2.5 space-y-2">
@@ -95,17 +202,46 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
               </p>
             )}
 
-            {selectedEdgeId && onDeleteSelectedEdge && !readOnly && (
-              <div className="win95-inset bg-win-surface px-2.5 py-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-win-ink">Обрано з’єднання</span>
-                <Button
-                  variant="danger"
-                  size="xs"
-                  onClick={onDeleteSelectedEdge}
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
-                >
-                  Видалити лінію
-                </Button>
+            {selectedEdgeId && !readOnly && (
+              <div className="win95-inset bg-win-surface px-2.5 py-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-win-ink">Обрано з’єднання</span>
+                  {selectedEdgeSourceLabel && (
+                    <span className="font-mono text-[11px] font-bold text-win-navy truncate">
+                      {selectedEdgeSourceLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedEdge && onToggleProbe && (
+                    <Button
+                      variant={edgeProbed ? 'primary' : 'secondary'}
+                      size="xs"
+                      onClick={() =>
+                        onToggleProbe({
+                          nodeId: selectedEdge.sourceNodeId,
+                          pinId: selectedEdge.sourcePinId,
+                          defaultLabel:
+                            selectedEdgeSourceLabel ||
+                            `${selectedEdge.sourceNodeId}.${selectedEdge.sourcePinId}`,
+                        })
+                      }
+                      icon={<Crosshair className="h-3.5 w-3.5" />}
+                    >
+                      {edgeProbed ? 'Зняти зонд' : 'Зонд на провід'}
+                    </Button>
+                  )}
+                  {onDeleteSelectedEdge && (
+                    <Button
+                      variant="danger"
+                      size="xs"
+                      onClick={onDeleteSelectedEdge}
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                    >
+                      Видалити лінію
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -122,15 +258,24 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
             )}
           </div>
 
-          <div className="win95-inset bg-win-surface p-2.5 text-xs text-win-muted space-y-1">
+          <div className="win95-inset bg-win-surface p-2.5 text-xs text-win-muted space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-win-ink">
               <Activity className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
-              <span>Контекстна підказка</span>
+              <span>Гарячі клавіші редактора</span>
             </div>
             <p className="leading-relaxed">
-              Клікніть по логічному елементу або мікросхемі на полотні, щоб відкрити налаштування
-              позначення, затримки <MathVar sym="t" sub="pd" />, параметрів генератора та таблицю
-              істинності елемента.
+              <span className="font-mono font-bold text-win-ink">ПКМ</span> або{' '}
+              <span className="font-mono font-bold text-win-ink">Shift+A</span> — швидкий пошук і
+              вставка елемента.
+            </p>
+            <p className="leading-relaxed font-mono text-[11px]">
+              I: Вхід • O: LED • K: Clock • A: AND • R: OR • N: NOT • X: XOR • D: NAND • M: NOR • F:
+              DFF • T: Tri-Buf • P: Зонд
+            </p>
+            <p className="leading-relaxed">
+              Рамка або <span className="font-mono">Shift+Клік</span> — виділення (
+              <span className="font-mono">Ctrl+C/V/D</span>).{' '}
+              <span className="font-mono">Пробіл</span> — панорамування.
             </p>
           </div>
         </div>
@@ -514,17 +659,31 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
             Поточні сигнали виводів на схемі ({node.pins.length})
           </div>
           <div className="space-y-1">
-            {node.pins.map((pin) => (
-              <Pin
-                key={pin.id}
-                pin={pin}
-                state={pinStates?.[pin.id] ?? pin.state}
-                mode="inspector"
-                onToggleInputState={
-                  onTogglePinTestState ? () => onTogglePinTestState(pin.id) : undefined
-                }
-              />
-            ))}
+            {node.pins.map((pin) => {
+              const isProbed = probes.some((p) => p.nodeId === node.id && p.pinId === pin.id);
+              return (
+                <Pin
+                  key={pin.id}
+                  pin={pin}
+                  state={pinStates?.[pin.id] ?? pin.state}
+                  mode="inspector"
+                  isProbed={isProbed}
+                  onToggleProbe={
+                    !readOnly && onToggleProbe
+                      ? () =>
+                          onToggleProbe({
+                            nodeId: node.id,
+                            pinId: pin.id,
+                            defaultLabel: `${node.properties.label}.${pin.name}`,
+                          })
+                      : undefined
+                  }
+                  onToggleInputState={
+                    onTogglePinTestState ? () => onTogglePinTestState(pin.id) : undefined
+                  }
+                />
+              );
+            })}
           </div>
         </div>
       </div>
