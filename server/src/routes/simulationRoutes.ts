@@ -3,7 +3,7 @@ import {
   CircuitSimulator,
   analyzeCircuitGraph,
   generateEngineeringReport,
-  stripUnsafeKeys,
+  sanitizeAndValidateCircuitDocument,
   synthesizeTruthTable,
   type CircuitDocument,
 } from '@logicforge/shared-types';
@@ -17,7 +17,9 @@ export const simulationRouter = Router();
 
 function parseSimulationPayload(body: unknown, errorMessage: string) {
   const params = parseOrThrow(simulateRequestSchema, body, errorMessage);
-  const doc = stripUnsafeKeys(params.document) as CircuitDocument;
+  const doc: CircuitDocument = sanitizeAndValidateCircuitDocument(params.document, {
+    strictPinRefs: true,
+  });
   return { params, doc };
 }
 

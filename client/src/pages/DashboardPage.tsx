@@ -214,7 +214,7 @@ export const DashboardPage: React.FC = () => {
                     aria-selected={active}
                     data-testid={`showcase-preset-${item.id}`}
                     onClick={() => switchShowcasePreset(item.id)}
-                    className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2.5 py-1 text-xs font-bold touch-manipulation focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
+                    className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2.5 py-1 text-xs font-bold touch-manipulation focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
                       active
                         ? 'win95-button-pressed bg-win-surface text-win-ink'
                         : 'win95-button text-win-ink'
@@ -322,7 +322,7 @@ export const DashboardPage: React.FC = () => {
                           key={sw.id}
                           type="button"
                           onClick={() => handleHeroToggleSwitch(sw, false)}
-                          className={`inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center gap-1 px-2.5 py-1 font-mono text-[11px] font-bold touch-manipulation ${
+                          className={`inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2.5 py-1 font-mono text-[11px] font-bold touch-manipulation ${
                             val === '1'
                               ? 'win95-button-pressed bg-win-highlight text-logic-high border border-logic-high-border'
                               : 'win95-button text-win-ink'
@@ -349,7 +349,7 @@ export const DashboardPage: React.FC = () => {
                     <h2 className="truncate text-xs font-bold text-win-ink">
                       {heroDoc.metadata.title}
                     </h2>
-                    <span className="shrink-0 font-mono text-[11px] font-bold text-win-navy">
+                    <span className="shrink-0 font-mono text-xs font-bold text-win-navy">
                       t = {heroSnap.currentTimeNs} нс
                     </span>
                   </div>
@@ -357,7 +357,7 @@ export const DashboardPage: React.FC = () => {
 
                 {showcaseOutputs.length > 0 && (
                   <div className="win95-outset p-2 space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase text-win-ink">
+                    <div className="text-xs font-bold uppercase text-win-ink">
                       Вихідні індикатори схеми:
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -383,15 +383,15 @@ export const DashboardPage: React.FC = () => {
                 {/* Живий 4-канальний осцилограф сигналів */}
                 <div className="win95-outset p-2 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-win-ink">
-                      <Activity className="h-3 w-3 text-win-navy" />
+                    <span className="inline-flex items-center gap-1 text-xs font-bold uppercase text-win-ink">
+                      <Activity className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
                       Часові діаграми (Осцилограф)
                     </span>
-                    <span className="font-mono text-[10px] font-bold text-win-teal">4 канали</span>
+                    <span className="font-mono text-xs font-bold text-win-teal">4 канали</span>
                   </div>
 
                   {heroWaveSignals.length === 0 ? (
-                    <div className="py-4 text-center text-[11px] text-win-muted">
+                    <div className="py-4 text-center text-xs text-win-muted">
                       Очікування вибірок сигналів...
                     </div>
                   ) : (
@@ -429,11 +429,12 @@ export const DashboardPage: React.FC = () => {
                           >
                             <div
                               title={sigName}
-                              className="truncate font-mono text-[10.5px] font-bold text-win-ink"
+                              className="truncate font-mono text-xs font-bold text-win-ink"
                             >
                               {sigName}
                             </div>
                             <svg
+                              aria-hidden="true"
                               viewBox={`0 0 ${w} ${h}`}
                               preserveAspectRatio="none"
                               data-testid="showcase-wave-svg"
@@ -444,13 +445,13 @@ export const DashboardPage: React.FC = () => {
                                 y1={h / 2}
                                 x2={w}
                                 y2={h / 2}
-                                stroke="#e5e8ef"
+                                stroke="var(--win-surface)"
                                 strokeDasharray="2 2"
                               />
                               {points.length > 1 && (
                                 <polyline
                                   fill="none"
-                                  stroke="#000000"
+                                  stroke="var(--win-ink)"
                                   strokeWidth={1.8}
                                   points={points.join(' ')}
                                 />

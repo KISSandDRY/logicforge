@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CircuitDocument } from '@logicforge/shared-types';
 
 export interface UseCircuitHistoryOptions {
@@ -16,54 +16,71 @@ export function useCircuitHistory({
 }: UseCircuitHistoryOptions) {
   const [undoStack, setUndoStack] = useState<CircuitDocument[]>([]);
   const [redoStack, setRedoStack] = useState<CircuitDocument[]>([]);
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const undoStackRef = useRef(undoStack);
+  undoStackRef.current = undoStack;
+  const redoStackRef = useRef(redoStack);
+  redoStackRef.current = redoStack;
 
   const pushHistory = useCallback(
     (updater: (prev: CircuitDocument) => CircuitDocument) => {
-      setDoc((prev) => {
-        setUndoStack((u) => [...u.slice(-(maxHistory - 1)), prev]);
-        setRedoStack([]);
-        const next = updater(prev);
-        return {
-          ...next,
-          metadata: {
-            ...next.metadata,
-            updatedAt: new Date().toISOString(),
-          },
-        };
-      });
+      const prev = docRef.current;
+      const next = updater(prev);
+      if (next === prev) return;
+      const stamped: CircuitDocument = {
+        ...next,
+        metadata: {
+          ...next.metadata,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      docRef.current = stamped;
+      setUndoStack((u) => [...u.slice(-(maxHistory - 1)), prev]);
+      setRedoStack([]);
+      setDoc(stamped);
     },
     [maxHistory, setDoc],
   );
 
   const handleUndo = useCallback(() => {
-    setUndoStack((u) => {
-      if (u.length === 0) return u;
-      const previous = u[u.length - 1];
-      setRedoStack((r) => [doc, ...r]);
-      setDoc(previous);
-      return u.slice(0, -1);
-    });
-  }, [doc, setDoc]);
+    const stack = undoStackRef.current;
+    if (stack.length === 0) return;
+    const previous = stack[stack.length - 1];
+    const current = docRef.current;
+    docRef.current = previous;
+    setUndoStack(stack.slice(0, -1));
+    setRedoStack((r) => [current, ...r]);
+    setDoc(previous);
+  }, [setDoc]);
 
   const handleRedo = useCallback(() => {
-    setRedoStack((r) => {
-      if (r.length === 0) return r;
-      const [nextDoc, ...rest] = r;
-      setUndoStack((u) => [...u, doc]);
-      setDoc(nextDoc);
-      return rest;
-    });
-  }, [doc, setDoc]);
+    const stack = redoStackRef.current;
+    if (stack.length === 0) return;
+    const [nextDoc, ...rest] = stack;
+    const current = docRef.current;
+    docRef.current = nextDoc;
+    setRedoStack(rest);
+    setUndoStack((u) => [...u.slice(-(maxHistory - 1)), current]);
+    setDoc(nextDoc);
+  }, [maxHistory, setDoc]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         onDeleteSelected?.();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        handleUndo();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         handleRedo();

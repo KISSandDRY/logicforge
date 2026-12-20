@@ -93,25 +93,27 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = React.memo(
       className="win95-outset flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5"
     >
       <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full w-full lg:w-auto">
-        <Win95Dropdown
-          testId="editor-circuit-select"
-          ariaLabel="Перемикач активної схеми"
-          value={activeCircuitId}
-          options={circuitDropdownOptions}
-          placeholder={circuitTitle}
-          onChange={onSelectCircuit}
-          className="min-w-0 flex-1 sm:flex-none sm:w-64 max-w-full"
-        />
+        <div className="flex w-full sm:w-auto items-center gap-1.5 min-w-0">
+          <Win95Dropdown
+            testId="editor-circuit-select"
+            ariaLabel="Перемикач активної схеми"
+            value={activeCircuitId}
+            options={circuitDropdownOptions}
+            placeholder={circuitTitle}
+            onChange={onSelectCircuit}
+            className="min-w-[160px] flex-1 sm:flex-none sm:w-64 max-w-full"
+          />
 
-        <Button
-          data-testid="btn-rename-scheme"
-          variant="secondary"
-          size="xs"
-          onClick={onOpenRename}
-          aria-label="Перейменувати поточну схему"
-          title="Перейменувати поточну схему"
-          icon={<Edit2 className="h-3.5 w-3.5 text-win-navy" />}
-        />
+          <Button
+            data-testid="btn-rename-scheme"
+            variant="secondary"
+            size="xs"
+            onClick={onOpenRename}
+            aria-label="Перейменувати поточну схему"
+            title="Перейменувати поточну схему"
+            icon={<Edit2 className="h-3.5 w-3.5 text-win-navy" />}
+          />
+        </div>
 
         <div className="hidden sm:block h-4 w-px bg-win-shadow" />
 

@@ -193,6 +193,12 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
     }, []);
 
     useEffect(() => {
+      if (!pendingPaletteDrag) {
+        setDropGhostPos(null);
+      }
+    }, [pendingPaletteDrag]);
+
+    useEffect(() => {
       const onWindowBlur = () => {
         clearInteractions();
         pinchRef.current = null;
@@ -617,7 +623,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                     patternUnits="userSpaceOnUse"
                     patternTransform={`translate(${viewport.panX - 8 * viewport.zoom}, ${viewport.panY - 8 * viewport.zoom}) scale(${viewport.zoom})`}
                   >
-                    <circle cx={8} cy={8} r={0.95} fill="#808080" />
+                    <circle cx={8} cy={8} r={0.95} fill="var(--win-shadow-dark)" />
                   </pattern>
                 </defs>
                 <rect
@@ -644,7 +650,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                   y1={-400}
                   x2={alignGuides.vertical}
                   y2={1600}
-                  stroke="#008080"
+                  stroke="var(--win-teal)"
                   strokeWidth={1}
                   strokeDasharray="4 3"
                   className="pointer-events-none"
@@ -656,7 +662,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                   y1={alignGuides.horizontal}
                   x2={2400}
                   y2={alignGuides.horizontal}
-                  stroke="#008080"
+                  stroke="var(--win-teal)"
                   strokeWidth={1}
                   strokeDasharray="4 3"
                   className="pointer-events-none"
@@ -709,7 +715,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                   cy={j.y}
                   r={3.8}
                   fill={j.color}
-                  stroke="#ffffff"
+                  stroke="var(--win-highlight)"
                   strokeWidth={1}
                   className="pointer-events-none"
                 />
@@ -754,7 +760,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                           width={node.width + 8}
                           height={node.height + 8}
                           fill="none"
-                          stroke="#000080"
+                          stroke="var(--win-titlebar-start)"
                           strokeWidth={1.2}
                           strokeDasharray="4 2"
                         />
@@ -763,15 +769,15 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                           y={node.position.y + node.height + 6}
                           width={88}
                           height={15}
-                          fill="#000080"
-                          stroke="#000000"
+                          fill="var(--win-titlebar-start)"
+                          stroke="var(--win-ink)"
                           strokeWidth={1}
                         />
                         <text
                           x={node.position.x + 44}
                           y={node.position.y + node.height + 16.5}
                           textAnchor="middle"
-                          fill="#ffffff"
+                          fill="var(--win-highlight)"
                           fontSize={9.5}
                           fontWeight={700}
                           fontFamily="Courier New, Fixedsys, Consolas, monospace"
@@ -791,9 +797,9 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                     y={dropGhostNode.position.y - 4}
                     width={dropGhostNode.width + 8}
                     height={dropGhostNode.height + 8}
-                    fill="#eef4ff"
+                    fill="var(--win-selection-tint)"
                     fillOpacity={0.6}
-                    stroke="#000080"
+                    stroke="var(--win-titlebar-start)"
                     strokeWidth={1.6}
                     strokeDasharray="4 3"
                   />
@@ -829,7 +835,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
             <div className="win95-statusbar-cell shrink-0 px-2 py-0.5 font-mono text-logic-x">
               X = Конфлікт
             </div>
-            <div className="win95-statusbar-cell hidden sm:flex min-w-0 flex-1 items-center justify-end gap-1 px-2 py-0.5 font-mono text-[11px] font-normal text-win-muted truncate">
+            <div className="win95-statusbar-cell hidden sm:flex min-w-0 flex-1 items-center justify-end gap-1 px-2 py-0.5 font-mono text-xs font-normal text-win-muted truncate">
               {onChangeViewport && (
                 <>
                   <button
@@ -841,7 +847,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                         zoom: Math.max(0.35, Number((viewport.zoom * 0.85).toFixed(2))),
                       })
                     }
-                    className="win95-button px-1.5 py-0 text-[10px] font-bold text-win-ink leading-tight"
+                    className="win95-button inline-flex min-h-6 min-w-6 coarse:min-h-11 coarse:min-w-11 items-center justify-center px-1.5 py-0.5 text-xs font-bold text-win-ink leading-none"
                   >
                     -
                   </button>
@@ -850,7 +856,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                     data-testid="canvas-zoom-reset"
                     title="Скинути масштаб на 100%"
                     onClick={() => onChangeViewport({ zoom: 1, panX: 0, panY: 0 })}
-                    className="win95-button px-1.5 py-0 text-[10px] font-bold text-win-ink leading-tight"
+                    className="win95-button inline-flex min-h-6 min-w-10 coarse:min-h-11 coarse:min-w-11 items-center justify-center px-2 py-0.5 text-xs font-bold text-win-ink leading-none"
                   >
                     100%
                   </button>
@@ -863,7 +869,7 @@ export const CircuitCanvas: React.FC<CircuitCanvasProps> = React.memo(
                         zoom: Math.min(2.2, Number((viewport.zoom * 1.18).toFixed(2))),
                       })
                     }
-                    className="win95-button px-1.5 py-0 text-[10px] font-bold text-win-ink leading-tight mr-1"
+                    className="win95-button inline-flex min-h-6 min-w-6 coarse:min-h-11 coarse:min-w-11 items-center justify-center px-1.5 py-0.5 text-xs font-bold text-win-ink leading-none mr-1"
                   >
                     +
                   </button>

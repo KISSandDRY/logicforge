@@ -23,6 +23,7 @@ import { Win95Dropdown } from '../components/ui/Win95Dropdown';
 import { Win95NumberInput } from '../components/ui/Win95NumberInput';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useToast } from '../hooks/useToast';
 
 type CabinetTab = 'all' | 'personal' | 'presets' | 'custom-ics';
 
@@ -59,7 +60,7 @@ export const CabinetPage: React.FC = () => {
   const [editIcOutputs, setEditIcOutputs] = useState<CustomICDefinition['outputPins']>([]);
   const [editIcSubmitted, setEditIcSubmitted] = useState(false);
   const [editIcBusy, setEditIcBusy] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const { toastMsg, showToast } = useToast();
 
   const openEditIcModal = (ic: CustomICDefinition) => {
     setEditingIc(ic);
@@ -112,11 +113,6 @@ export const CabinetPage: React.FC = () => {
     } finally {
       setEditIcBusy(false);
     }
-  };
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    window.setTimeout(() => setToastMsg(null), 3200);
   };
 
   const personalCircuits = useMemo(
@@ -251,7 +247,7 @@ export const CabinetPage: React.FC = () => {
                   type="button"
                   data-testid="tab-all-circuits"
                   onClick={() => setActiveTab('all')}
-                  className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-3 py-1 text-xs font-bold touch-manipulation ${
+                  className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-3 py-1 text-xs font-bold touch-manipulation ${
                     activeTab === 'all'
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -263,7 +259,7 @@ export const CabinetPage: React.FC = () => {
                   type="button"
                   data-testid="tab-personal-circuits"
                   onClick={() => setActiveTab('personal')}
-                  className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-3 py-1 text-xs font-bold touch-manipulation ${
+                  className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-3 py-1 text-xs font-bold touch-manipulation ${
                     activeTab === 'personal'
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -275,7 +271,7 @@ export const CabinetPage: React.FC = () => {
                   type="button"
                   data-testid="tab-preset-circuits"
                   onClick={() => setActiveTab('presets')}
-                  className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-3 py-1 text-xs font-bold touch-manipulation ${
+                  className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-3 py-1 text-xs font-bold touch-manipulation ${
                     activeTab === 'presets'
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -287,7 +283,7 @@ export const CabinetPage: React.FC = () => {
                   type="button"
                   data-testid="tab-custom-ics"
                   onClick={() => setActiveTab('custom-ics')}
-                  className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-3 py-1 text-xs font-bold touch-manipulation ${
+                  className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-3 py-1 text-xs font-bold touch-manipulation ${
                     activeTab === 'custom-ics'
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -303,14 +299,17 @@ export const CabinetPage: React.FC = () => {
                     <label htmlFor={`${formId}-search`} className="sr-only">
                       Пошук проєктів за назвою або тегом
                     </label>
-                    <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-win-muted" />
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-win-muted"
+                    />
                     <input
                       id={`${formId}-search`}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Пошук за назвою або тегом..."
-                      className="win95-field min-h-7 coarse:min-h-9 w-full pl-8 pr-3 py-1.5 text-xs text-win-ink"
+                      className="win95-field min-h-7 max-md:min-h-11 coarse:min-h-11 w-full pl-8 pr-3 py-1.5 text-xs text-win-ink"
                     />
                   </div>
                   <label htmlFor={`${formId}-cat-filter`} className="sr-only">
@@ -336,7 +335,7 @@ export const CabinetPage: React.FC = () => {
             {activeTab === 'custom-ics' ? (
               customIcs.length === 0 ? (
                 <div className="win95-inset bg-win-canvas p-8 text-center space-y-3">
-                  <Box className="mx-auto h-8 w-8 text-win-muted" />
+                  <Box className="mx-auto h-8 w-8 text-win-muted" aria-hidden="true" />
                   <div className="text-sm font-bold text-win-ink">
                     У вашому кабінеті ще немає створених користувацьких мікросхем (Custom IC)
                   </div>
@@ -498,7 +497,7 @@ export const CabinetPage: React.FC = () => {
                           }`}
                         >
                           <span className="truncate">{item.category}</span>
-                          <span className="font-mono text-[10px]">
+                          <span className="font-mono text-[11px]">
                             {isCurrentActive ? 'АКТИВНА' : isPreset ? 'ШАБЛОН' : 'МОЯ СХЕМА'}
                           </span>
                         </div>
@@ -509,21 +508,21 @@ export const CabinetPage: React.FC = () => {
                             {item.description}
                           </p>
 
-                          <div className="win95-statusbar-cell mt-3 grid grid-cols-3 gap-1.5 p-2 text-center font-mono text-[11px]">
+                          <div className="win95-statusbar-cell mt-3 grid grid-cols-3 gap-1.5 p-2 text-center font-mono text-xs">
                             <div>
-                              <div className="text-[9.5px] text-win-muted">Вузлів/Ліній</div>
+                              <div className="text-[11px] text-win-muted">Вузлів/Ліній</div>
                               <div className="font-bold text-win-ink">
                                 {item.nodeCount} / {item.edgeCount}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[9.5px] text-win-muted">
+                              <div className="text-[11px] text-win-muted">
                                 <MathVar sym="T" sub="crit" />
                               </div>
                               <div className="font-bold text-win-ink">{item.criticalPathNs} нс</div>
                             </div>
                             <div>
-                              <div className="text-[9.5px] text-win-muted">
+                              <div className="text-[11px] text-win-muted">
                                 <MathVar sym="f" sub="max" />
                               </div>
                               <div className="font-bold text-win-navy">{item.maxClockMhz} МГц</div>
@@ -715,7 +714,7 @@ export const CabinetPage: React.FC = () => {
                     <div className="text-[11px] font-bold">Вхідні виводи</div>
                     {editIcInputs.map((pin, idx) => (
                       <div key={pin.id} className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-win-muted w-10 shrink-0">
+                        <span className="font-mono text-xs text-win-muted w-10 shrink-0">
                           {pin.id}:
                         </span>
                         <input
@@ -737,7 +736,7 @@ export const CabinetPage: React.FC = () => {
                     <div className="text-[11px] font-bold">Вихідні виводи</div>
                     {editIcOutputs.map((pin, idx) => (
                       <div key={pin.id} className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-win-muted w-12 shrink-0">
+                        <span className="font-mono text-xs text-win-muted w-12 shrink-0">
                           {pin.id}:
                         </span>
                         <input

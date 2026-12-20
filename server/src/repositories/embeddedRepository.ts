@@ -13,6 +13,7 @@ import {
   type CustomICDefinition,
 } from '@logicforge/shared-types';
 import { config, DEMO_USER_CONFIG } from '../config';
+import { buildRestoreRevisionUpdateInput } from './revisionHelper';
 import type {
   CreateCircuitInput,
   IStorageRepository,
@@ -85,9 +86,20 @@ export class EmbeddedRepository implements IStorageRepository {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const tmpPath = `${this.persistFilePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(this.store, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.persistFilePath);
+    const tmpPath = `${this.persistFilePath}.${process.pid}.${Date.now()}.${crypto.randomUUID().slice(0, 8)}.tmp`;
+    try {
+      fs.writeFileSync(tmpPath, JSON.stringify(this.store, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.persistFilePath);
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // ignore cleanup error
+      }
+      throw err;
+    }
   }
 
   private createSeededStore(): EmbeddedStoreData {
@@ -378,19 +390,10 @@ export class EmbeddedRepository implements IStorageRepository {
     const circuit = await this.getCircuitById(circuitId);
     if (!rev || !rev.schemaJson || !circuit) return null;
 
-    const timing = analyzeCircuitGraph(rev.schemaJson);
-    return this.updateCircuit(circuitId, {
-      title: circuit.title,
-      description: circuit.description,
-      category: circuit.category,
-      isPublic: circuit.isPublic,
-      tags: circuit.tags,
-      schemaJson: rev.schemaJson,
-      criticalPathNs: timing.criticalPathDelayNs,
-      maxClockMhz: timing.maxClockFrequencyMhz,
-      editorUserId: userId,
-      commitMessage: `Відновлено з ревізії v${versionNumber}`,
-    });
+    return this.updateCircuit(
+      circuitId,
+      buildRestoreRevisionUpdateInput(circuit, rev.schemaJson, versionNumber, userId),
+    );
   }
 
   public async listCustomComponents(viewerUserId?: string): Promise<CustomICDefinition[]> {
@@ -459,6 +462,9 @@ export class EmbeddedRepository implements IStorageRepository {
       createdAt: new Date().toISOString(),
     };
     this.store.simulationRuns.unshift(rec);
+    if (this.store.simulationRuns.length > 500) {
+      this.store.simulationRuns.length = 500;
+    }
     this.flush();
     return rec;
   }

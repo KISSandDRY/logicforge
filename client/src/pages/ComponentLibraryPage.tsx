@@ -151,23 +151,26 @@ export const ComponentLibraryPage: React.FC = () => {
                 <label htmlFor={searchId} className="sr-only">
                   Пошук цифрового компонента в бібліотеці
                 </label>
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-win-muted" />
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-win-muted"
+                />
                 <input
                   id={searchId}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Пошук (AND, 74HC08, JK, NE555, АЛП...)"
-                  className="win95-field min-h-7 coarse:min-h-9 w-full pl-8 pr-8 py-1 text-xs font-medium text-win-ink"
+                  className="win95-field min-h-7 max-md:min-h-11 coarse:min-h-11 w-full pl-8 pr-11 md:pr-8 py-1 text-xs font-medium text-win-ink"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Очистити пошук"
-                    className="win95-button absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 coarse:h-8 coarse:w-8 items-center justify-center touch-manipulation text-win-ink"
+                    className="win95-button absolute right-1 max-md:right-0 coarse:right-0 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 max-md:h-11 max-md:w-11 coarse:h-11 coarse:w-11 items-center justify-center touch-manipulation text-win-ink"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -184,7 +187,7 @@ export const ComponentLibraryPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setCategoryFilter('ALL')}
-              className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2.5 py-0.5 text-xs font-bold touch-manipulation ${
+              className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2.5 py-0.5 text-xs font-bold touch-manipulation ${
                 categoryFilter === 'ALL'
                   ? 'win95-button-pressed bg-win-surface text-win-ink'
                   : 'win95-button text-win-ink'
@@ -199,7 +202,7 @@ export const ComponentLibraryPage: React.FC = () => {
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2.5 py-0.5 text-xs font-bold touch-manipulation ${
+                  className={`min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2.5 py-0.5 text-xs font-bold touch-manipulation ${
                     categoryFilter === cat
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -250,12 +253,12 @@ export const ComponentLibraryPage: React.FC = () => {
                           {item.shortLabel}
                         </span>
                         {icCode && (
-                          <span className="bg-win-bg px-1.5 py-0.5 font-mono text-[10px] font-bold text-win-ink">
+                          <span className="bg-win-bg px-1.5 py-0.5 font-mono text-xs font-bold text-win-ink">
                             {icCode}
                           </span>
                         )}
                       </div>
-                      <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-win-highlight">
+                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-win-highlight">
                         <MathVar sym="t" sub="pd" />
                         <span className="font-mono"> = {item.defaultDelayNs} нс</span>
                       </span>
@@ -269,8 +272,10 @@ export const ComponentLibraryPage: React.FC = () => {
                     </div>
 
                     <div className="p-2.5 space-y-1.5">
-                      <h2 className="text-sm font-bold text-win-ink leading-snug">{item.name}</h2>
-                      <p className="line-clamp-2 text-xs leading-relaxed text-win-muted">
+                      <h2 className="text-sm font-bold text-win-ink leading-snug text-balance">
+                        {item.name}
+                      </h2>
+                      <p className="line-clamp-2 text-xs leading-relaxed text-win-muted text-pretty">
                         {item.description}
                       </p>
                     </div>
@@ -278,8 +283,8 @@ export const ComponentLibraryPage: React.FC = () => {
 
                   {/* Нижня панель: контактна конфігурація та єдина кнопка специфікації */}
                   <div className="border-t border-win-shadow px-2.5 py-2 space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="text-[10.5px] font-bold text-win-navy truncate">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-xs font-bold text-win-navy truncate">
                         {CATEGORY_LABELS[item.category]}
                       </span>
                       <span className="win95-statusbar-cell px-2 py-0.5 font-mono text-win-ink shrink-0">
@@ -294,7 +299,7 @@ export const ComponentLibraryPage: React.FC = () => {
                         setSelectedType(item.type);
                         setTestInputStates({});
                       }}
-                      className="win95-button w-full min-h-7 coarse:min-h-9 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-bold text-win-ink touch-manipulation focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
+                      className="win95-button w-full min-h-7 max-md:min-h-11 coarse:min-h-11 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-bold text-win-ink touch-manipulation focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
                     >
                       <Info className="h-3.5 w-3.5 text-win-navy shrink-0" aria-hidden="true" />
                       <span>Специфікація та таблиця істинності →</span>
@@ -311,7 +316,7 @@ export const ComponentLibraryPage: React.FC = () => {
           <div data-testid="custom-ics-section" className="win95-window overflow-hidden">
             <div className="win95-titlebar flex items-center justify-between px-3 py-1.5">
               <span className="flex items-center gap-2 text-xs font-bold">
-                <Cpu className="h-3.5 w-3.5 text-win-highlight" />
+                <Cpu className="h-3.5 w-3.5 text-win-highlight" aria-hidden="true" />
                 КОРИСТУВАЦЬКІ МІКРОСХЕМИ (CUSTOM IC)
               </span>
               <span className="font-mono text-[11px] text-win-highlight">
@@ -400,19 +405,19 @@ export const ComponentLibraryPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                   <div className="win95-statusbar-cell p-2">
-                    <div className="text-[10px] text-win-muted">Код у САПР</div>
+                    <div className="text-[11px] text-win-muted">Код у САПР</div>
                     <div className="font-mono text-xs font-bold text-win-ink">
                       {activeCatalogItem.type}
                     </div>
                   </div>
                   <div className="win95-statusbar-cell p-2">
-                    <div className="text-[10px] text-win-muted">Серія ІМС</div>
+                    <div className="text-[11px] text-win-muted">Серія ІМС</div>
                     <div className="font-mono text-xs font-bold text-win-navy">
                       {activeCatalogItem.icCode ?? 'Стандартний елемент'}
                     </div>
                   </div>
                   <div className="win95-statusbar-cell p-2">
-                    <div className="text-[10px] text-win-muted">
+                    <div className="text-[11px] text-win-muted">
                       Затримка <MathVar sym="t" sub="pd" />
                     </div>
                     <div className="font-mono text-xs font-bold text-win-ink">
@@ -420,7 +425,7 @@ export const ComponentLibraryPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="win95-statusbar-cell p-2">
-                    <div className="text-[10px] text-win-muted">Клас схеми</div>
+                    <div className="text-[11px] text-win-muted">Клас схеми</div>
                     <div className="text-xs font-bold text-win-ink">
                       {activeCatalogItem.isSequential ? 'Послідовнісна' : 'Комбінаційна'}
                     </div>
@@ -441,13 +446,17 @@ export const ComponentLibraryPage: React.FC = () => {
                   <div className="win95-window overflow-hidden">
                     <div className="win95-titlebar flex items-center justify-between px-2.5 py-1">
                       <span className="flex items-center gap-1.5 text-xs font-bold">
-                        <FlaskConical className="h-3.5 w-3.5 text-win-highlight" />
+                        <FlaskConical
+                          className="h-3.5 w-3.5 text-win-highlight"
+                          aria-hidden="true"
+                        />
                         ІНТЕРАКТИВНИЙ СТЕНД ПЕРЕВІРКИ
                       </span>
                     </div>
                     <div className="p-1.5">
                       <div className="win95-inset flex h-48 items-center justify-center bg-win-canvas p-3">
                         <svg
+                          aria-label={`Інтерактивний стенд перевірки ${activeCatalogItem.shortLabel}`}
                           viewBox={`0 0 300 ${Math.max(180, sandboxNode.height + 56)}`}
                           className="h-44 w-full"
                         >
@@ -474,7 +483,7 @@ export const ComponentLibraryPage: React.FC = () => {
 
                     {sandboxNode.pins.some((p) => p.direction === 'INPUT') && (
                       <div className="border-t border-win-shadow bg-win-bg px-3 py-2 space-y-1.5">
-                        <div className="text-[10px] font-bold uppercase text-win-ink">
+                        <div className="text-[11px] font-bold uppercase text-win-ink">
                           Подати тестові сигнали на входи стенда (клік для 0 → 1 → Z):
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -487,7 +496,7 @@ export const ComponentLibraryPage: React.FC = () => {
                                   key={p.id}
                                   type="button"
                                   onClick={() => toggleTestPin(p.id)}
-                                  className="win95-button inline-flex min-h-7 items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-bold text-win-ink"
+                                  className="win95-button inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center gap-1.5 px-2.5 py-1 font-mono text-xs font-bold text-win-ink"
                                 >
                                   <span>{p.name}:</span>
                                   <LogicBadge state={st} compact />
@@ -547,10 +556,13 @@ export const ComponentLibraryPage: React.FC = () => {
                 <div className="win95-window overflow-hidden flex flex-col">
                   <div className="win95-titlebar flex items-center justify-between gap-2 px-2.5 py-1">
                     <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold">
-                      <Table2 className="h-3.5 w-3.5 shrink-0 text-win-highlight" />
+                      <Table2
+                        className="h-3.5 w-3.5 shrink-0 text-win-highlight"
+                        aria-hidden="true"
+                      />
                       <span className="truncate">{activeTruthTable.title.toUpperCase()}</span>
                     </span>
-                    <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-win-highlight">
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs text-win-highlight">
                       Рядків: {activeTruthTable.rows.length}
                     </span>
                   </div>

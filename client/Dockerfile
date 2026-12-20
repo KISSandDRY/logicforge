@@ -1,12 +1,12 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY shared-types/package.json ./shared-types/
 COPY server/package.json ./server/
 COPY client/package.json ./client/
 
-RUN npm install
+RUN npm ci
 
 COPY shared-types ./shared-types
 COPY client ./client

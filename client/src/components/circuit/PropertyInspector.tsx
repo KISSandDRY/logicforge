@@ -57,27 +57,27 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
             </div>
 
             {timingReport ? (
-              <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+              <div className="grid grid-cols-2 gap-1.5 font-mono text-xs">
                 <div className="win95-statusbar-cell px-2 py-1">
-                  <div className="text-[10px] text-win-muted">
+                  <div className="text-[11px] text-win-muted">
                     Крит. шлях <MathVar sym="T" sub="crit" />
                   </div>
                   <strong className="text-win-ink">{timingReport.criticalPathDelayNs} нс</strong>
                 </div>
                 <div className="win95-statusbar-cell px-2 py-1">
-                  <div className="text-[10px] text-win-muted">
+                  <div className="text-[11px] text-win-muted">
                     Частота <MathVar sym="f" sub="max" />
                   </div>
                   <strong className="text-win-navy">{timingReport.maxClockFrequencyMhz} МГц</strong>
                 </div>
                 <div className="win95-statusbar-cell px-2 py-1">
-                  <div className="text-[10px] text-win-muted">Елементів / Ліній</div>
+                  <div className="text-[11px] text-win-muted">Елементів / Ліній</div>
                   <strong className="text-win-ink">
                     {nodeCount ?? '—'} / {edgeCount ?? '—'}
                   </strong>
                 </div>
                 <div className="win95-statusbar-cell px-2 py-1">
-                  <div className="text-[10px] text-win-muted">Зворотні зв’язки</div>
+                  <div className="text-[11px] text-win-muted">Зворотні зв’язки</div>
                   <strong
                     className={
                       !timingReport.isCombinationalAcyclic ? 'text-logic-x' : 'text-win-teal'
@@ -90,7 +90,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
                 </div>
               </div>
             ) : (
-              <p className="text-[11px] text-win-muted">
+              <p className="text-xs text-win-muted">
                 Натисніть на компонент на полотні, щоб змінити його параметри або оглянути виводи.
               </p>
             )}
@@ -122,7 +122,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
             )}
           </div>
 
-          <div className="win95-inset bg-win-surface p-2.5 text-[11px] text-win-muted space-y-1">
+          <div className="win95-inset bg-win-surface p-2.5 text-xs text-win-muted space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-win-ink">
               <Activity className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
               <span>Контекстна підказка</span>
@@ -153,7 +153,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
         <div className="win95-outset p-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="win95-statusbar-cell inline-block px-1.5 py-0.5 font-mono text-[10px] font-bold text-win-navy">
+              <span className="win95-statusbar-cell inline-block px-1.5 py-0.5 font-mono text-xs font-bold text-win-navy">
                 {node.type}
               </span>
               <h2 className="mt-1 text-xs font-bold text-win-ink">{meta.name}</h2>
@@ -169,8 +169,8 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
               />
             )}
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-win-muted">{meta.description}</p>
-          <div className="win95-inset mt-2 bg-win-highlight px-2.5 py-1.5 text-[11px] text-win-ink">
+          <p className="mt-1.5 text-xs leading-relaxed text-win-muted">{meta.description}</p>
+          <div className="win95-inset mt-2 bg-win-highlight px-2.5 py-1.5 text-xs text-win-ink">
             <span className="font-bold text-win-navy mr-1">Модель:</span>
             <MathFormula type={node.type} latex={meta.formulaLatex} compact />
           </div>
@@ -347,7 +347,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
                 <div>
                   <label
                     htmlFor={`${formId}-r1`}
-                    className="block text-[10px] font-bold text-win-ink"
+                    className="block text-[11px] font-bold text-win-ink"
                   >
                     <span className="mb-1 block">R1 (Ом)</span>
                   </label>
@@ -369,7 +369,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
                 <div>
                   <label
                     htmlFor={`${formId}-r2`}
-                    className="block text-[10px] font-bold text-win-ink"
+                    className="block text-[11px] font-bold text-win-ink"
                   >
                     <span className="mb-1 block">R2 (Ом)</span>
                   </label>
@@ -391,7 +391,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
                 <div>
                   <label
                     htmlFor={`${formId}-cap`}
-                    className="block text-[10px] font-bold text-win-ink"
+                    className="block text-[11px] font-bold text-win-ink"
                   >
                     <span className="mb-1 block">C (мкФ)</span>
                   </label>
@@ -459,15 +459,15 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = React.memo(
         <details className="win95-outset p-2.5 group">
           <summary className="cursor-pointer select-none text-[11px] font-bold uppercase tracking-wide text-win-ink flex items-center justify-between gap-2 focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black">
             <span>Таблиця істинності елемента ({truthSpec.rows.length})</span>
-            <span className="font-mono text-[10px] text-win-muted group-open:hidden">
+            <span className="font-mono text-[11px] text-win-muted group-open:hidden">
               ▼ Показати
             </span>
-            <span className="font-mono text-[10px] text-win-muted hidden group-open:inline">
+            <span className="font-mono text-[11px] text-win-muted hidden group-open:inline">
               ▲ Сховати
             </span>
           </summary>
           <div className="win95-inset mt-2 max-h-60 overflow-auto bg-win-highlight">
-            <table className="w-full text-center font-mono text-[10.5px]">
+            <table className="w-full text-center font-mono text-[11px]">
               <thead className="sticky top-0 z-10 bg-win-surface text-win-ink border-b border-win-shadow">
                 <tr>
                   {truthSpec.inputHeaders.map((h) => (

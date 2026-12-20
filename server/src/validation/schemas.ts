@@ -39,8 +39,10 @@ export const listCircuitsQuerySchema = z.object({
   mine: z.enum(['true', 'false']).optional(),
 });
 
+const trimmedEmailSchema = z.string().trim().max(254).pipe(z.email('Некоректний формат email'));
+
 export const registerSchema = z.object({
-  email: z.email('Некоректний формат email').max(254),
+  email: trimmedEmailSchema,
   username: z
     .string()
     .trim()
@@ -52,7 +54,7 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.email('Некоректний формат email').max(254),
+  email: trimmedEmailSchema,
   password: z.string().min(1).max(128),
 });
 
@@ -61,7 +63,11 @@ export const saveCircuitRequestSchema = z.object({
   description: z.string().trim().max(CIRCUIT_LIMITS.MAX_DESCRIPTION_LENGTH).default(''),
   category: z.string().trim().min(1).max(100).default('Комбінаційні схеми'),
   isPublic: z.boolean().default(true),
-  tags: z.array(z.string().trim().max(50)).max(CIRCUIT_LIMITS.MAX_TAGS).default([]),
+  tags: z
+    .array(z.string().trim().max(50))
+    .max(CIRCUIT_LIMITS.MAX_TAGS)
+    .transform((items) => items.filter(Boolean))
+    .default([]),
   commitMessage: z.string().trim().min(1).max(300).optional(),
   schemaJson: circuitDocumentSchema,
 });

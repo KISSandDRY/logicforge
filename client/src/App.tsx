@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import { Navbar } from './components/layout/Navbar';
@@ -22,6 +22,9 @@ const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m
 const CabinetPage = lazy(() =>
   import('./pages/CabinetPage').then((m) => ({ default: m.CabinetPage })),
 );
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
 
 const Win95LoadingDialog: React.FC = () => (
   <div
@@ -34,7 +37,7 @@ const Win95LoadingDialog: React.FC = () => (
         <span className="text-xs font-bold tracking-wide text-win-highlight">
           LOGICFORGE.EXE — Завантаження модуля
         </span>
-        <span className="font-mono text-[10px] font-bold text-win-highlight">SYS</span>
+        <span className="font-mono text-xs font-bold text-win-highlight">SYS</span>
       </div>
       <div className="space-y-3 bg-win-bg p-4 text-xs text-win-ink">
         <div className="flex items-center gap-2.5">
@@ -43,7 +46,7 @@ const Win95LoadingDialog: React.FC = () => (
           </div>
           <div>
             <div className="font-bold text-win-ink">Завантаження робочого модуля...</div>
-            <div className="text-[11px] text-win-muted">
+            <div className="text-xs text-win-muted">
               Підготовка графічного інтерфейсу та бібліотеки елементів
             </div>
           </div>
@@ -64,8 +67,14 @@ export const App: React.FC = () => {
       <AuthProvider>
         <WorkspaceProvider>
           <div className="min-h-screen flex flex-col bg-win-bg text-win-ink font-sans">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] win95-button px-3 py-2 text-xs font-bold text-win-ink"
+            >
+              Перейти до основного вмісту
+            </a>
             <Navbar />
-            <main className="flex-1">
+            <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
               <Suspense fallback={<Win95LoadingDialog />}>
                 <Routes>
                   <Route path="/" element={<DashboardPage />} />
@@ -81,7 +90,7 @@ export const App: React.FC = () => {
                   <Route path="/revisions/:id" element={<RevisionHistoryPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/reports/:id" element={<ReportsPage />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </Suspense>
             </main>

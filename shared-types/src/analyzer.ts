@@ -11,6 +11,48 @@ import type {
   TruthTableRow,
 } from './types';
 
+function createUniqueLabelAllocator(): (rawName: string, fallbackPrefix: string) => string {
+  const counts = new Map<string, number>();
+  return (rawName: string, fallbackPrefix: string): string => {
+    const base = rawName.trim() || fallbackPrefix;
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    return seen === 0 ? base : `${base}_${seen + 1}`;
+  };
+}
+
+const SEQUENTIAL_TYPES = new Set<string>([
+  'CLOCK',
+  'TIMER_555',
+  'JK_FLIPFLOP',
+  'D_FLIPFLOP',
+  'T_FLIPFLOP',
+  'REGISTER_4BIT',
+  'SHIFT_REG_SIPO',
+  'COUNTER_4BIT',
+]);
+
+function hasSequentialElements(
+  nodes: CircuitDocument['nodes'],
+  customDefinitions: CircuitDocument['customDefinitions'],
+  visitedIcIds = new Set<string>(),
+): boolean {
+  const icById = new Map((customDefinitions ?? []).map((ic) => [ic.id, ic]));
+  for (const n of nodes) {
+    if (SEQUENTIAL_TYPES.has(n.type)) return true;
+    if (n.type === 'CUSTOM_IC' && n.properties.customIcId) {
+      const ic = icById.get(n.properties.customIcId);
+      if (ic && !visitedIcIds.has(ic.id)) {
+        visitedIcIds.add(ic.id);
+        if (hasSequentialElements(ic.internalCircuit.nodes, customDefinitions, visitedIcIds)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Автоматичний синтезатор таблиці істинності та канонічної ДДНФ (Sum of Products)
  * для довільної цифрової комбінаційної схеми шляхом повного перебору 2^n наборів входів.
@@ -30,13 +72,8 @@ export function synthesizeTruthTable(
     label: string;
   }
 
-  const usedInNames = new Map<string, number>();
-  const allocInputLabel = (rawName: string): string => {
-    const base = rawName.trim() || 'IN';
-    const seen = usedInNames.get(base) ?? 0;
-    usedInNames.set(base, seen + 1);
-    return seen === 0 ? base : `${base}_${seen + 1}`;
-  };
+  const allocInputLabel = createUniqueLabelAllocator();
+  const allocOutputLabel = createUniqueLabelAllocator();
 
   const allChannels: TruthInputChannel[] = [];
   for (const n of doc.nodes) {
@@ -44,7 +81,7 @@ export function synthesizeTruthTable(
       allChannels.push({
         kind: 'single',
         nodeId: n.id,
-        label: allocInputLabel(n.properties.label || n.id),
+        label: allocInputLabel(n.properties.label || n.id, 'IN'),
       });
     } else if (n.type === 'DIP_SWITCH_4') {
       const dipBase = (n.properties.label || n.id).trim() || n.id;
@@ -53,7 +90,7 @@ export function synthesizeTruthTable(
           kind: 'dip',
           nodeId: n.id,
           bitIndex: bitIdx,
-          label: allocInputLabel(`${dipBase}_Q${bitIdx}`),
+          label: allocInputLabel(`${dipBase}_Q${bitIdx}`, 'DIP'),
         });
       }
     }
@@ -68,16 +105,10 @@ export function synthesizeTruthTable(
     label: ch.label,
   }));
 
-  const usedOutNames = new Map<string, number>();
-  const outputLabels = outputNodes.map((n) => {
-    const base = (n.properties.label || n.id).trim() || n.id;
-    const seen = usedOutNames.get(base) ?? 0;
-    usedOutNames.set(base, seen + 1);
-    return {
-      nodeId: n.id,
-      label: seen === 0 ? base : `${base}_${seen + 1}`,
-    };
-  });
+  const outputLabels = outputNodes.map((n) => ({
+    nodeId: n.id,
+    label: allocOutputLabel(n.properties.label || n.id, 'OUT'),
+  }));
 
   if (activeInputs.length === 0 || outputNodes.length === 0) {
     return {
@@ -97,8 +128,11 @@ export function synthesizeTruthTable(
     mintermsByOutput[out.label] = [];
   }
 
+  const sim = new CircuitSimulator(doc);
   for (let mask = 0; mask < totalCombinations; mask++) {
-    const sim = new CircuitSimulator(doc);
+    if (mask > 0) {
+      sim.reset();
+    }
     const inputRecord: Record<string, LogicState> = {};
 
     activeInputs.forEach((ch, bitIdx) => {
@@ -205,17 +239,7 @@ export function generateEngineeringReport(doc: CircuitDocument): EngineeringRepo
     currentState: net.resolvedState,
   }));
 
-  const hasSequentialClock = doc.nodes.some(
-    (n) =>
-      n.type === 'CLOCK' ||
-      n.type === 'TIMER_555' ||
-      n.type === 'JK_FLIPFLOP' ||
-      n.type === 'D_FLIPFLOP' ||
-      n.type === 'T_FLIPFLOP' ||
-      n.type === 'REGISTER_4BIT' ||
-      n.type === 'SHIFT_REG_SIPO' ||
-      n.type === 'COUNTER_4BIT',
-  );
+  const hasSequentialClock = hasSequentialElements(doc.nodes, doc.customDefinitions);
 
   const truthTable =
     !hasSequentialClock && timing.isCombinationalAcyclic ? synthesizeTruthTable(doc, 5) : undefined;

@@ -75,7 +75,7 @@ authRouter.post(
       role: 'STUDENT',
     });
 
-    logger.info(`Зареєстровано нового користувача: ${created.email}`);
+    logger.info('Зареєстровано нового користувача', { userId: created.id, role: created.role });
     issueAuthSession(res, created, 201);
   }),
 );

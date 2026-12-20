@@ -25,9 +25,11 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,css,md,yml,yaml}\"",
     "typecheck": "npm run build -w @logicforge/shared-types && npm run typecheck -w @logicforge/shared-types && npm run typecheck -w @logicforge/server && npm run typecheck -w @logicforge/client",
     "spellcheck": "codespell",
+    "audit:security": "npm audit --audit-level=high",
     "db:generate": "npm run db:generate -w @logicforge/server",
     "db:migrate": "npm run db:migrate -w @logicforge/server",
     "db:seed": "npm run db:seed -w @logicforge/server",
+    "db:status": "npm run db:status -w @logicforge/server",
     "check": "npm run spellcheck && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {

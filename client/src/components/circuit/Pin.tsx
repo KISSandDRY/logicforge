@@ -46,7 +46,7 @@ export const Pin: React.FC<PinProps> = ({
             style={{ backgroundColor: palette.fill, borderColor: palette.stroke }}
           />
           <span className="font-mono font-bold text-win-ink">{pin.name}</span>
-          <span className="text-[10px] uppercase text-win-muted">
+          <span className="text-xs uppercase text-win-muted">
             {pin.direction === 'INPUT' ? 'Вхід' : 'Вихід'}
           </span>
         </div>
@@ -55,7 +55,7 @@ export const Pin: React.FC<PinProps> = ({
             <button
               type="button"
               onClick={() => onToggleInputState(pin)}
-              className="win95-button min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2 py-0.5 text-[10px] font-bold touch-manipulation text-win-ink"
+              className="win95-button min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2 py-0.5 text-xs font-bold touch-manipulation text-win-ink"
             >
               Змінити
             </button>

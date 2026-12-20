@@ -30,6 +30,14 @@ function createInitialSeqState(): InternalSequentialState {
 
 const MAX_EVENTS_PER_WINDOW = 2500;
 const MAX_CUSTOM_IC_NESTING_DEPTH = 8;
+const MAX_CUSTOM_IC_SUBSIM_EVALS = 128;
+
+function computeEdgeSignature(edges: CircuitEdgeData[]): string {
+  return edges
+    .map((e) => `${e.sourceNodeId}:${e.sourcePinId}->${e.targetNodeId}:${e.targetPinId}`)
+    .sort()
+    .join('|');
+}
 
 function sanitizeDelayNs(rawDelay: number | undefined, fallback = 0): number {
   if (typeof rawDelay !== 'number' || !Number.isFinite(rawDelay)) {
@@ -68,12 +76,23 @@ export class CircuitSimulator {
   private waveformHistory: WaveformSample[] = [];
   private readonly maxWaveformSamples = 160;
   private readonly nestingDepth: number;
+  private readonly customIcEvalBudget: { remaining: number };
+  private readonly visitingIcIds: Set<string>;
+  private cachedEdgesSig = '';
 
   constructor(
     doc?: Pick<CircuitDocument, 'nodes' | 'edges' | 'customDefinitions'>,
-    options?: { nestingDepth?: number },
+    options?: {
+      nestingDepth?: number;
+      customIcEvalBudget?: { remaining: number };
+      visitingIcIds?: Set<string>;
+    },
   ) {
     this.nestingDepth = options?.nestingDepth ?? 0;
+    this.customIcEvalBudget = options?.customIcEvalBudget ?? {
+      remaining: MAX_CUSTOM_IC_SUBSIM_EVALS,
+    };
+    this.visitingIcIds = options?.visitingIcIds ?? new Set<string>();
     if (doc) {
       this.loadCircuit(doc);
     }
@@ -102,6 +121,7 @@ export class CircuitSimulator {
     }
 
     this.edges = doc.edges.map((e) => ({ ...e }));
+    this.cachedEdgesSig = computeEdgeSignature(this.edges);
     this.rebuildNets();
     this.bootstrapInitialState();
     this.recordWaveformSample();
@@ -272,30 +292,17 @@ export class CircuitSimulator {
           rawNode.properties.switchState !== undefined &&
           rawNode.properties.switchState !== prevSwitch
         ) {
-          const k = pinKey(existing.id, 'OUT');
-          this.pinStates.set(k, rawNode.properties.switchState);
-          const net = this.pinToNet.get(k);
-          if (net) {
-            for (const nid of this.propagateNet(net)) {
-              const downstream = this.nodes.get(nid);
-              if (downstream) this.evaluateNodeAndSchedule(downstream);
-            }
-          }
+          this.propagatePinAndScheduleDownstream(
+            pinKey(existing.id, 'OUT'),
+            rawNode.properties.switchState,
+          );
         }
 
         if (existing.type === 'DIP_SWITCH_4' && rawNode.properties.dipSwitchStates) {
           for (let i = 0; i < 4; i++) {
             const nextBit = rawNode.properties.dipSwitchStates[i] ?? '0';
             if (!prevDip || prevDip[i] !== nextBit) {
-              const k = pinKey(existing.id, `Q${i}`);
-              this.pinStates.set(k, nextBit);
-              const net = this.pinToNet.get(k);
-              if (net) {
-                for (const nid of this.propagateNet(net)) {
-                  const downstream = this.nodes.get(nid);
-                  if (downstream) this.evaluateNodeAndSchedule(downstream);
-                }
-              }
+              this.propagatePinAndScheduleDownstream(pinKey(existing.id, `Q${i}`), nextBit);
             }
           }
         }
@@ -306,23 +313,17 @@ export class CircuitSimulator {
       }
     }
 
-    const oldEdgesSig = this.edges
-      .map((e) => `${e.sourceNodeId}:${e.sourcePinId}->${e.targetNodeId}:${e.targetPinId}`)
-      .sort()
-      .join('|');
-    const newEdgesSig = doc.edges
-      .map((e) => `${e.sourceNodeId}:${e.sourcePinId}->${e.targetNodeId}:${e.targetPinId}`)
-      .sort()
-      .join('|');
-
-    if (oldEdgesSig !== newEdgesSig) {
+    const newEdgesSig = computeEdgeSignature(doc.edges);
+    if (this.cachedEdgesSig !== newEdgesSig) {
       topologyChanged = true;
+      this.cachedEdgesSig = newEdgesSig;
     }
 
     this.edges = doc.edges.map((e) => ({ ...e }));
 
     if (topologyChanged) {
-      // Reset unconnected input pins to Z before rebuilding nets
+      // Reset unconnected input pins to Z before rebuilding nets and clear stale scheduled targets
+      this.scheduledPinTarget.clear();
       for (const node of this.nodes.values()) {
         for (const p of node.pins) {
           if (p.direction === 'INPUT') {
@@ -377,47 +378,7 @@ export class CircuitSimulator {
 
       const batchTime = nextEvent.timestampNs;
       this.currentTimeNs = batchTime;
-
-      const affectedLoadNodes = new Set<string>();
-
-      // Обробляємо всі одночасні події в момент часу batchTime (дельта-цикл)
-      while (!this.eventQueue.isEmpty() && this.eventQueue.peek()!.timestampNs === batchTime) {
-        const ev = this.eventQueue.pop()!;
-        const k = pinKey(ev.nodeId, ev.pinId);
-        const scheduled = this.scheduledPinTarget.get(k);
-        if (scheduled && scheduled.timestampNs === ev.timestampNs) {
-          this.scheduledPinTarget.delete(k);
-        }
-
-        const prevState = this.pinStates.get(k);
-        const evNode = this.nodes.get(ev.nodeId);
-        const suppressedByReset =
-          evNode?.type === 'TIMER_555' &&
-          Boolean(ev.reason?.startsWith('NE555')) &&
-          this.getPin(ev.nodeId, 'RESET') === '0' &&
-          ev.newState !== '0';
-
-        if (!suppressedByReset && prevState !== ev.newState) {
-          this.pinStates.set(k, ev.newState);
-          this.processedEventsCount += 1;
-          processedInWindow += 1;
-
-          const net = this.pinToNet.get(k);
-          if (net) {
-            const impacted = this.propagateNet(net);
-            for (const loadNodeId of impacted) {
-              affectedLoadNodes.add(loadNodeId);
-            }
-          }
-        }
-      }
-
-      for (const loadNodeId of affectedLoadNodes) {
-        const loadNode = this.nodes.get(loadNodeId);
-        if (loadNode) {
-          this.evaluateNodeAndSchedule(loadNode);
-        }
-      }
+      processedInWindow += this.drainDeltaCycleBatch(batchTime, { checkTimerReset: true });
 
       this.recordWaveformSample();
 
@@ -474,30 +435,7 @@ export class CircuitSimulator {
       if (ev.timestampNs > deadline) break;
       const batchTime = ev.timestampNs;
       this.currentTimeNs = batchTime;
-
-      const affectedNodes = new Set<string>();
-      while (!this.eventQueue.isEmpty() && this.eventQueue.peek()!.timestampNs === batchTime) {
-        const item = this.eventQueue.pop()!;
-        const k = pinKey(item.nodeId, item.pinId);
-        this.scheduledPinTarget.delete(k);
-        if (this.pinStates.get(k) !== item.newState) {
-          this.pinStates.set(k, item.newState);
-          this.processedEventsCount += 1;
-          guard += 1;
-          const net = this.pinToNet.get(k);
-          if (net) {
-            for (const nid of this.propagateNet(net)) {
-              affectedNodes.add(nid);
-            }
-          }
-        }
-      }
-      for (const nid of affectedNodes) {
-        const node = this.nodes.get(nid);
-        if (node) {
-          this.evaluateNodeAndSchedule(node);
-        }
-      }
+      guard += this.drainDeltaCycleBatch(batchTime, { checkTimerReset: false });
       this.recordWaveformSample();
     }
 
@@ -683,11 +621,83 @@ export class CircuitSimulator {
     evaluateCustomIc: (node) => this.evaluateCustomIcNode(node),
   };
 
+  private propagatePinAndScheduleDownstream(pinKeyStr: string, state: LogicState): void {
+    this.pinStates.set(pinKeyStr, state);
+    const net = this.pinToNet.get(pinKeyStr);
+    if (!net) return;
+    for (const nid of this.propagateNet(net)) {
+      const downstream = this.nodes.get(nid);
+      if (downstream) {
+        this.evaluateNodeAndSchedule(downstream);
+      }
+    }
+  }
+
+  /**
+   * Обробляє всі одночасні події в момент часу batchTime (дельта-цикл),
+   * відкидаючи застарілі події видалених вузлів.
+   */
+  private drainDeltaCycleBatch(batchTime: number, options: { checkTimerReset: boolean }): number {
+    const affectedLoadNodes = new Set<string>();
+    let batchProcessed = 0;
+
+    while (!this.eventQueue.isEmpty() && this.eventQueue.peek()!.timestampNs === batchTime) {
+      const ev = this.eventQueue.pop()!;
+      const evNode = this.nodes.get(ev.nodeId);
+      const k = pinKey(ev.nodeId, ev.pinId);
+      const scheduled = this.scheduledPinTarget.get(k);
+      if (scheduled && scheduled.timestampNs === ev.timestampNs) {
+        this.scheduledPinTarget.delete(k);
+      }
+      if (!evNode) {
+        continue;
+      }
+
+      const prevState = this.pinStates.get(k);
+      const suppressedByReset =
+        options.checkTimerReset &&
+        evNode.type === 'TIMER_555' &&
+        Boolean(ev.reason?.startsWith('NE555')) &&
+        this.getPin(ev.nodeId, 'RESET') === '0' &&
+        ev.newState !== '0';
+
+      if (!suppressedByReset && prevState !== ev.newState) {
+        this.pinStates.set(k, ev.newState);
+        this.processedEventsCount += 1;
+        batchProcessed += 1;
+
+        const net = this.pinToNet.get(k);
+        if (net) {
+          for (const loadNodeId of this.propagateNet(net)) {
+            affectedLoadNodes.add(loadNodeId);
+          }
+        }
+      }
+    }
+
+    for (const loadNodeId of affectedLoadNodes) {
+      const loadNode = this.nodes.get(loadNodeId);
+      if (loadNode) {
+        this.evaluateNodeAndSchedule(loadNode);
+      }
+    }
+
+    return batchProcessed;
+  }
+
   private evaluateCustomIcNode(node: CircuitNodeData): Record<string, LogicState> {
     const icDef = node.properties.customIcId
       ? this.customIcMap.get(node.properties.customIcId)
       : undefined;
-    if (!icDef || this.nestingDepth >= MAX_CUSTOM_IC_NESTING_DEPTH) {
+    if (
+      !icDef ||
+      this.nestingDepth >= MAX_CUSTOM_IC_NESTING_DEPTH ||
+      this.visitingIcIds.has(icDef.id) ||
+      this.customIcEvalBudget.remaining <= 0
+    ) {
+      if (icDef && this.visitingIcIds.has(icDef.id)) {
+        this.warnings.push(`Виявлено циклічне посилання Custom IC (${icDef.code}).`);
+      }
       const fallback: Record<string, LogicState> = {};
       for (const p of node.pins) {
         if (p.direction === 'OUTPUT') fallback[p.id] = 'X';
@@ -695,13 +705,23 @@ export class CircuitSimulator {
       return fallback;
     }
 
+    this.customIcEvalBudget.remaining -= 1;
+    const nextVisiting = new Set(this.visitingIcIds);
+    nextVisiting.add(icDef.id);
+
     const subSim = new CircuitSimulator(
       {
         nodes: icDef.internalCircuit.nodes,
         edges: icDef.internalCircuit.edges,
-        customDefinitions: Array.from(this.customIcMap.values()).filter((d) => d.id !== icDef.id),
+        customDefinitions: Array.from(this.customIcMap.values()).filter(
+          (d) => !nextVisiting.has(d.id),
+        ),
       },
-      { nestingDepth: this.nestingDepth + 1 },
+      {
+        nestingDepth: this.nestingDepth + 1,
+        customIcEvalBudget: this.customIcEvalBudget,
+        visitingIcIds: nextVisiting,
+      },
     );
     for (const inMap of icDef.inputPins) {
       const extVal = this.getPin(node.id, inMap.id);

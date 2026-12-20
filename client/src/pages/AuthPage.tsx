@@ -225,19 +225,19 @@ export const AuthPage: React.FC = () => {
 
               <ul className="space-y-1.5 pt-1 text-xs text-win-ink">
                 <li className="win95-outset flex items-center gap-2 px-3 py-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" aria-hidden="true" />
                   <span>Збереження власних схем у розділі «Мої схеми»</span>
                 </li>
                 <li className="win95-outset flex items-center gap-2 px-3 py-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" aria-hidden="true" />
                   <span>Контроль версій (v1, v2...) та миттєве відновлення</span>
                 </li>
                 <li className="win95-outset flex items-center gap-2 px-3 py-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" aria-hidden="true" />
                   <span>Створення користувацьких мікросхем (Custom IC)</span>
                 </li>
                 <li className="win95-outset flex items-center gap-2 px-3 py-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-win-teal" aria-hidden="true" />
                   <span>Експорт конструкторських специфікацій BOM та ДДНФ</span>
                 </li>
               </ul>
@@ -249,14 +249,20 @@ export const AuthPage: React.FC = () => {
                 {mode === 'login' ? (
                   <>
                     Ще не маєте облікового запису?{' '}
-                    <Link to="/register" className="font-bold text-win-navy underline">
+                    <Link
+                      to="/register"
+                      className="inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center font-bold text-win-navy underline"
+                    >
                       Перейти на сторінку реєстрації →
                     </Link>
                   </>
                 ) : (
                   <>
                     Вже зареєстровані у системі?{' '}
-                    <Link to="/login" className="font-bold text-win-navy underline">
+                    <Link
+                      to="/login"
+                      className="inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center font-bold text-win-navy underline"
+                    >
                       Перейти на сторінку входу →
                     </Link>
                   </>
@@ -272,26 +278,26 @@ export const AuthPage: React.FC = () => {
                 type="button"
                 data-testid="auth-switch-login"
                 onClick={() => navigate('/login')}
-                className={`inline-flex min-h-8 coarse:min-h-9 items-center justify-center gap-1.5 py-1.5 touch-manipulation ${
+                className={`inline-flex min-h-8 max-md:min-h-11 coarse:min-h-11 items-center justify-center gap-1.5 py-1.5 touch-manipulation ${
                   mode === 'login'
                     ? 'win95-button-pressed bg-win-surface text-win-ink'
                     : 'win95-button text-win-ink'
                 }`}
               >
-                <LogIn className="h-3.5 w-3.5 text-win-teal" />
+                <LogIn className="h-3.5 w-3.5 text-win-teal" aria-hidden="true" />
                 <span>Вхід в акаунт</span>
               </button>
               <button
                 type="button"
                 data-testid="auth-switch-register"
                 onClick={() => navigate('/register')}
-                className={`inline-flex min-h-8 coarse:min-h-9 items-center justify-center gap-1.5 py-1.5 touch-manipulation ${
+                className={`inline-flex min-h-8 max-md:min-h-11 coarse:min-h-11 items-center justify-center gap-1.5 py-1.5 touch-manipulation ${
                   mode === 'register'
                     ? 'win95-button-pressed bg-win-surface text-win-ink'
                     : 'win95-button text-win-ink'
                 }`}
               >
-                <UserPlus className="h-3.5 w-3.5 text-win-navy" />
+                <UserPlus className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
                 <span>Реєстрація</span>
               </button>
             </div>
@@ -313,7 +319,7 @@ export const AuthPage: React.FC = () => {
                     {serverError ? (
                       <div className="text-win-ink">{serverError}</div>
                     ) : (
-                      <ul className="list-disc pl-4 text-[11px] text-win-ink space-y-0.5">
+                      <ul className="list-disc pl-4 text-xs text-win-ink space-y-0.5">
                         {Object.values(visibleErrors).map((msg, i) => (
                           <li key={i}>{msg}</li>
                         ))}
@@ -331,6 +337,7 @@ export const AuthPage: React.FC = () => {
                 </label>
                 <div className="relative font-normal">
                   <Mail
+                    aria-hidden="true"
                     className={`pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 ${
                       visibleErrors.email ? 'text-logic-x' : 'text-win-muted'
                     }`}
@@ -362,7 +369,7 @@ export const AuthPage: React.FC = () => {
                 {visibleErrors.email && (
                   <p
                     id={`${formId}-email-err`}
-                    className="mt-1 flex items-center gap-1 text-[11px] font-bold text-logic-x"
+                    className="mt-1 flex items-center gap-1 text-xs font-bold text-logic-x"
                   >
                     <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>{visibleErrors.email}</span>
@@ -378,6 +385,7 @@ export const AuthPage: React.FC = () => {
                     </label>
                     <div className="relative font-normal">
                       <UserIcon
+                        aria-hidden="true"
                         className={`pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 ${
                           visibleErrors.username ? 'text-logic-x' : 'text-win-muted'
                         }`}
@@ -411,7 +419,7 @@ export const AuthPage: React.FC = () => {
                     {visibleErrors.username && (
                       <p
                         id={`${formId}-username-err`}
-                        className="mt-1 flex items-center gap-1 text-[11px] font-bold text-logic-x"
+                        className="mt-1 flex items-center gap-1 text-xs font-bold text-logic-x"
                       >
                         <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>{visibleErrors.username}</span>
@@ -452,7 +460,7 @@ export const AuthPage: React.FC = () => {
                     {visibleErrors.fullName && (
                       <p
                         id={`${formId}-fullname-err`}
-                        className="mt-1 flex items-center gap-1 text-[11px] font-bold text-logic-x"
+                        className="mt-1 flex items-center gap-1 text-xs font-bold text-logic-x"
                       >
                         <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                         <span>{visibleErrors.fullName}</span>
@@ -468,6 +476,7 @@ export const AuthPage: React.FC = () => {
                 </label>
                 <div className="relative font-normal">
                   <KeyRound
+                    aria-hidden="true"
                     className={`pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 ${
                       visibleErrors.password ? 'text-logic-x' : 'text-win-muted'
                     }`}
@@ -499,7 +508,7 @@ export const AuthPage: React.FC = () => {
                 {visibleErrors.password && (
                   <p
                     id={`${formId}-password-err`}
-                    className="mt-1 flex items-center gap-1 text-[11px] font-bold text-logic-x"
+                    className="mt-1 flex items-center gap-1 text-xs font-bold text-logic-x"
                   >
                     <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>{visibleErrors.password}</span>
@@ -524,13 +533,13 @@ export const AuthPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-win-shadow pt-3 text-xs text-win-muted">
               <Link
                 to="/cabinet"
-                className="inline-flex min-h-7 coarse:min-h-9 items-center py-1 font-bold text-win-ink hover:underline"
+                className="inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center py-1 font-bold text-win-ink hover:underline"
               >
                 ← До розділу «Мої схеми»
               </Link>
               <Link
                 to="/editor"
-                className="inline-flex min-h-7 coarse:min-h-9 items-center py-1 font-bold text-win-navy hover:underline"
+                className="inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center py-1 font-bold text-win-navy hover:underline"
               >
                 Відкрити редактор без входу →
               </Link>

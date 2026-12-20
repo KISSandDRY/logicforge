@@ -163,7 +163,7 @@ $$\mathcal{R}(S) = \begin{cases} Z, & \text{якщо } S = \emptyset \lor \foral
 
 ### Стандартизовані інструменти розробки та команди `package.json`
 
-Репозиторій містить конфігурації для **Neovim**, **ESLint 9**, **Prettier**, **Codespell**, **Git** та **GitHub Actions** (`.github/workflows/ci.yml`):
+Репозиторій містить конфігурації для **VS Code**, **Neovim**, **ESLint 9**, **Prettier**, **Codespell**, **Git** та **GitHub Actions** (`.github/workflows/ci.yml`), а детальні правила розробки й налагодження наведені у [CONTRIBUTING.md](./CONTRIBUTING.md):
 
 - `.editorconfig` та `.gitattributes` — єдині відступи (2 пробіли, UTF-8) та нормалізація перенесень рядків `LF`.
 - `eslint.config.mjs` — ESLint 9 Flat Config (`typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-unused-imports`, заборона `any`).

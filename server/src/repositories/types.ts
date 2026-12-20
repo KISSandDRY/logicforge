@@ -99,4 +99,5 @@ export interface IStorageRepository {
     input: Omit<SimulationRunRecord, 'id' | 'createdAt'>,
   ): Promise<SimulationRunRecord>;
   listSimulationRuns(circuitId: string): Promise<SimulationRunRecord[]>;
+  disconnect?(): Promise<void>;
 }

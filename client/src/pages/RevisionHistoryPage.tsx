@@ -196,15 +196,15 @@ export const RevisionHistoryPage: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="win95-statusbar-cell inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold text-win-navy">
-                    <Layers className="h-3 w-3" /> ПОТОЧНА РОБОЧА ВЕРСІЯ
+                  <span className="win95-statusbar-cell inline-flex items-center gap-1 px-2 py-0.5 font-mono text-xs font-bold text-win-navy">
+                    <Layers className="h-3 w-3" aria-hidden="true" /> ПОТОЧНА РОБОЧА ВЕРСІЯ
                   </span>
-                  <span className="font-mono text-[10px] font-bold text-win-teal">АКТИВНА</span>
+                  <span className="font-mono text-xs font-bold text-win-teal">АКТИВНА</span>
                 </div>
                 <p className="mt-2 text-xs font-bold text-win-ink">
                   Поточна робоча топологія у редакторі САПР
                 </p>
-                <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-win-muted">
+                <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-win-muted">
                   <span>
                     Вузлів: {activeDocument.nodes.length} • Ліній: {activeDocument.edges.length}
                   </span>
@@ -227,7 +227,8 @@ export const RevisionHistoryPage: React.FC = () => {
                   >
                     <div className="flex items-center justify-between">
                       <span className="win95-statusbar-cell inline-flex items-center gap-1 px-2 py-0.5 font-mono text-xs font-bold text-win-ink">
-                        <GitCommit className="h-3.5 w-3.5 text-win-navy" /> REV v{rev.versionNumber}
+                        <GitCommit className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" /> REV v
+                        {rev.versionNumber}
                       </span>
                       <span className="font-mono text-[11px] text-win-muted">
                         {new Date(rev.createdAt).toLocaleDateString('uk-UA')}
@@ -313,17 +314,17 @@ export const RevisionHistoryPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-xs">
                     <div className="win95-statusbar-cell p-2">
-                      <div className="text-[10px] text-win-muted">Елементів (вузлів)</div>
+                      <div className="text-[11px] text-win-muted">Елементів (вузлів)</div>
                       <strong className="text-sm text-win-ink">{previewDoc.nodes.length}</strong>
                     </div>
                     <div className="win95-statusbar-cell p-2">
-                      <div className="text-[10px] text-win-muted">Провідників (ліній)</div>
+                      <div className="text-[11px] text-win-muted">Провідників (ліній)</div>
                       <strong className="text-sm text-win-ink">{previewDoc.edges.length}</strong>
                     </div>
                     <div className="win95-statusbar-cell p-2">
-                      <div className="text-[10px] text-win-muted">
+                      <div className="text-[11px] text-win-muted">
                         Крит. шлях <MathVar sym="T" sub="crit" />
                       </div>
                       <strong className="text-sm text-win-ink">
@@ -331,7 +332,7 @@ export const RevisionHistoryPage: React.FC = () => {
                       </strong>
                     </div>
                     <div className="win95-statusbar-cell p-2">
-                      <div className="text-[10px] text-win-muted">
+                      <div className="text-[11px] text-win-muted">
                         Частота <MathVar sym="f" sub="max" />
                       </div>
                       <strong className="text-sm text-win-navy">

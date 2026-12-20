@@ -31,11 +31,15 @@ import {
   computeVisibleWaveformTicks,
 } from '../components/circuit/WaveformPanel';
 import { BooleanSopFormula, MathFormula, MathVar } from '../components/ui/MathFormula';
-import { ComponentPaletteSidebar } from '../components/editor/ComponentPaletteSidebar';
+import {
+  ComponentPaletteSidebar,
+  applyPaletteDragStart,
+} from '../components/editor/ComponentPaletteSidebar';
 import { Navbar } from '../components/layout/Navbar';
 import { LogicBadge } from '../components/ui/LogicBadge';
 import { Modal } from '../components/ui/Modal';
 import { Win95Dropdown } from '../components/ui/Win95Dropdown';
+import { Button } from '../components/ui/Button';
 import { AuthProvider } from '../context/AuthContext';
 import { WorkspaceProvider } from '../context/WorkspaceContext';
 import { CabinetPage } from '../pages/CabinetPage';
@@ -43,6 +47,7 @@ import { AuthPage } from '../pages/AuthPage';
 import { ComponentLibraryPage } from '../pages/ComponentLibraryPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { EditorPage } from '../pages/EditorPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { RevisionHistoryPage } from '../pages/RevisionHistoryPage';
 import { getComponentTruthTable } from '../utils/componentTruthTables';
@@ -1056,5 +1061,87 @@ describe('Refactored Pages, Guest Auth Gating & Win95 Structure Verification', (
     expect((CircuitNode as unknown as { $$typeof?: symbol }).$$typeof).toBe(memoSymbol);
     expect((PropertyInspector as unknown as { $$typeof?: symbol }).$$typeof).toBe(memoSymbol);
     expect((WaveformPanel as unknown as { $$typeof?: symbol }).$$typeof).toBe(memoSymbol);
+  });
+
+  it('enforces UI accessibility, 404 recovery, responsive formula wrapping, and coarse touch targets', () => {
+    const notFoundHtml = renderWithProviders(<NotFoundPage />, ['/unknown-path-check']);
+    expect(notFoundHtml).toContain('data-testid="not-found-dialog"');
+    expect(notFoundHtml).toContain('ERR_404');
+    expect(notFoundHtml).toContain('href="/editor"');
+    expect(notFoundHtml).toContain('href="/library"');
+
+    const navHtml = renderWithProviders(<Navbar />, ['/library']);
+    expect(navHtml).toContain('aria-current="page"');
+    expect(navHtml).toContain('aria-hidden="true"');
+
+    const btnHtml = renderToStaticMarkup(
+      <Button variant="success" size="sm" icon={<span data-testid="btn-glyph">I</span>}>
+        Старт
+      </Button>,
+    );
+    expect(btnHtml).toContain('aria-hidden="true"');
+    expect(btnHtml).toContain('coarse:min-h-11');
+    expect(btnHtml).toContain('max-md:min-h-11');
+
+    const editorHtml = renderWithProviders(<EditorPage />, ['/editor']);
+    expect(editorHtml).toContain('data-testid="resizer-left" role="separator" tabindex="0"');
+    expect(editorHtml).toContain('aria-valuenow="256"');
+    expect(editorHtml).toContain('data-testid="resizer-signals" role="separator" tabindex="0"');
+    expect(editorHtml).toContain('data-testid="resizer-right" role="separator" tabindex="0"');
+
+    const reportHtml = renderWithProviders(<ReportsPage />, ['/reports/preset-full-adder']);
+    expect(reportHtml).toContain('win95-inset overflow-x-auto bg-win-highlight p-3');
+    expect(reportHtml).not.toMatch(/text-\[15px\]/);
+  });
+
+  it('suppresses native browser SVG drag image preview when dragging components from palette', () => {
+    const paletteHtml = renderToStaticMarkup(
+      <ComponentPaletteSidebar
+        formId="drag-test"
+        widthPx={256}
+        isMobileActive={true}
+        paletteSearch="AND"
+        onChangePaletteSearch={() => {}}
+        paletteCategory="ALL"
+        onChangePaletteCategory={() => {}}
+        customIcs={[]}
+        onStartPaletteDrag={() => {}}
+        onAddComponent={() => {}}
+        onClosePanel={() => {}}
+      />,
+    );
+    expect(paletteHtml).toContain('pointer-events-none h-11 w-full max-w-[92px]');
+
+    const setData = vi.fn();
+    const setDragImage = vi.fn();
+    const onStartPaletteDrag = vi.fn();
+    const mockImage = vi.fn(function (this: { src: string }) {
+      this.src = '';
+    });
+    vi.stubGlobal('Image', mockImage);
+
+    try {
+      applyPaletteDragStart(
+        {
+          dataTransfer: {
+            effectAllowed: 'uninitialized',
+            setData,
+            setDragImage,
+          } as unknown as DataTransfer,
+        },
+        { type: 'CUSTOM_IC', customIcId: 'ic_test_1' },
+        onStartPaletteDrag,
+      );
+
+      expect(setData).toHaveBeenCalledWith('application/logicforge-type', 'CUSTOM_IC');
+      expect(setData).toHaveBeenCalledWith('application/logicforge-custom-ic', 'ic_test_1');
+      expect(setDragImage).toHaveBeenCalledTimes(1);
+      expect(onStartPaletteDrag).toHaveBeenCalledWith({
+        type: 'CUSTOM_IC',
+        customIcId: 'ic_test_1',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -241,6 +241,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const isAuthenticatedRef = useRef<boolean>(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
   const persistTimerRef = useRef<number | null>(null);
+  const selectSeqRef = useRef<number>(0);
 
   const toggleSimulationRunning = useCallback(() => {
     setIsSimulationRunning((prev) => !prev);
@@ -416,36 +417,43 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       circuitId: string,
       options?: { forceResetToPreset?: boolean },
     ): Promise<CircuitDocument> => {
+      const seq = ++selectSeqRef.current;
       const targetId = circuitId || 'preset-full-adder';
-      activeIdRef.current = targetId;
-      setActiveCircuitId(targetId);
-      try {
-        localStorage.setItem(ACTIVE_ID_STORAGE_KEY, targetId);
-      } catch {
-        // ignore
-      }
+
+      const commitSelection = (loaded: CircuitDocument, persistDraft = false): CircuitDocument => {
+        if (seq !== selectSeqRef.current) {
+          return loaded;
+        }
+        activeIdRef.current = targetId;
+        setActiveCircuitId(targetId);
+        setActiveDocument(loaded);
+        try {
+          localStorage.setItem(ACTIVE_ID_STORAGE_KEY, targetId);
+        } catch {
+          // ignore
+        }
+        if (persistDraft) {
+          saveDraftToStorage(targetId, loaded);
+        }
+        return loaded;
+      };
 
       if (options?.forceResetToPreset) {
         removeDraftFromStorage(targetId);
       } else {
         const cached = loadDraftFromStorage(targetId);
         if (cached) {
-          setActiveDocument(cached);
-          return cached;
+          return commitSelection(cached, false);
         }
       }
 
       try {
         const res = await api.getCircuit(targetId);
         const loaded = normalizeCircuitNodesWithCatalog(res.circuit.schemaJson);
-        setActiveDocument(loaded);
-        saveDraftToStorage(targetId, loaded);
-        return loaded;
+        return commitSelection(loaded, true);
       } catch {
         const presetDoc = getPresetDocumentById(targetId) ?? buildFullAdderPreset();
-        setActiveDocument(presetDoc);
-        saveDraftToStorage(targetId, presetDoc);
-        return presetDoc;
+        return commitSelection(presetDoc, true);
       }
     },
     [],

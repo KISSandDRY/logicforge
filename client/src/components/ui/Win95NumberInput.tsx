@@ -71,17 +71,17 @@ export const Win95NumberInput: React.FC<Win95NumberInputProps> = ({
         }}
         className={`win95-number-raw min-w-0 flex-1 bg-transparent px-2 py-1 font-mono text-xs font-bold text-win-ink focus:outline-none ${inputClassName}`}
       />
-      <div className="flex w-4 shrink-0 flex-col">
+      <div className="flex w-5 max-md:w-7 coarse:w-7 shrink-0 flex-col">
         <button
           type="button"
           tabIndex={-1}
           disabled={disabled}
           aria-label="Збільшити значення"
           onClick={() => bump(1)}
-          className="win95-button flex flex-1 items-center justify-center p-0 leading-none disabled:cursor-not-allowed"
+          className="win95-button flex min-h-3.5 max-md:min-h-[22px] coarse:min-h-[22px] flex-1 items-center justify-center p-0 leading-none disabled:cursor-not-allowed"
         >
           <svg width="7" height="4" viewBox="0 0 7 4" fill="none" aria-hidden="true">
-            <polygon points="3.5,0 7,4 0,4" fill="#000000" />
+            <polygon points="3.5,0 7,4 0,4" fill="var(--win-ink)" />
           </svg>
         </button>
         <button
@@ -90,10 +90,10 @@ export const Win95NumberInput: React.FC<Win95NumberInputProps> = ({
           disabled={disabled}
           aria-label="Зменшити значення"
           onClick={() => bump(-1)}
-          className="win95-button flex flex-1 items-center justify-center p-0 leading-none disabled:cursor-not-allowed"
+          className="win95-button flex min-h-3.5 max-md:min-h-[22px] coarse:min-h-[22px] flex-1 items-center justify-center p-0 leading-none disabled:cursor-not-allowed"
         >
           <svg width="7" height="4" viewBox="0 0 7 4" fill="none" aria-hidden="true">
-            <polygon points="0,0 7,0 3.5,4" fill="#000000" />
+            <polygon points="0,0 7,0 3.5,4" fill="var(--win-ink)" />
           </svg>
         </button>
       </div>

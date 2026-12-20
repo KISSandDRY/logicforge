@@ -51,6 +51,7 @@ export const CatalogNodePreview: React.FC<CatalogNodePreviewProps> = React.memo(
 
     return (
       <svg
+        aria-hidden="true"
         data-testid={`preview-symbol-${type}`}
         viewBox={`0 0 ${vbWidth} ${vbHeight}`}
         preserveAspectRatio="xMidYMid meet"

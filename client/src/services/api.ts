@@ -13,16 +13,59 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
 const TOKEN_KEY = 'logicforge_jwt_token';
+const LEGACY_TOKEN_KEY = 'logicforge_token';
+
+export class ApiError extends Error {
+  public readonly status?: number;
+  public readonly isOfflineUnavailable: boolean;
+
+  constructor(message: string, options?: { status?: number; isOfflineUnavailable?: boolean }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = options?.status;
+    this.isOfflineUnavailable = Boolean(options?.isOfflineUnavailable);
+  }
+}
+
+export function isOfflineApiError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.isOfflineUnavailable;
+  }
+  const msg = err instanceof Error ? err.message : '';
+  return (
+    msg.includes('Failed to fetch') ||
+    msg.includes('NetworkError') ||
+    msg.includes('Load failed') ||
+    msg.includes('API unavailable')
+  );
+}
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    const primary = localStorage.getItem(TOKEN_KEY);
+    if (primary) return primary;
+    const legacy = localStorage.getItem(LEGACY_TOKEN_KEY);
+    if (legacy) {
+      localStorage.setItem(TOKEN_KEY, legacy);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+      return legacy;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function setStoredToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage quota errors
   }
 }
 
@@ -36,21 +79,37 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+    });
+  } catch (networkErr) {
+    throw new ApiError(
+      networkErr instanceof Error ? networkErr.message : 'Network request failed',
+      { isOfflineUnavailable: true },
+    );
+  }
 
   const contentType = res.headers.get('content-type') ?? '';
   const isJson = contentType.includes('application/json');
   const payload = isJson ? ((await res.json().catch(() => ({}))) as Record<string, unknown>) : {};
   if (!res.ok) {
     const errMsg = typeof payload.error === 'string' ? payload.error : `HTTP Error ${res.status}`;
-    throw new Error(errMsg);
+    // Non-JSON responses (e.g. HTML 404/405 from static vite preview) indicate no live API server
+    throw new ApiError(errMsg, {
+      status: res.status,
+      isOfflineUnavailable:
+        !isJson && (res.status === 404 || res.status === 405 || res.status >= 502),
+    });
   }
   if (!isJson && res.status !== 204) {
-    throw new Error('API unavailable: non-JSON response');
+    throw new ApiError('API unavailable: non-JSON response', {
+      status: res.status,
+      isOfflineUnavailable: true,
+    });
   }
   return payload as T;
 }

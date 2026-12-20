@@ -241,7 +241,7 @@ export const NewSchemeModal: React.FC<NewSchemeModalProps> = ({ open, onClose, o
                   >
                     <div className="flex items-center justify-between gap-2 font-bold">
                       <span className="truncate">{tpl.document.metadata.title}</span>
-                      <span className="shrink-0 font-mono text-[10px]">
+                      <span className="shrink-0 font-mono text-xs">
                         {tpl.document.nodes.length} ел. • {tpl.document.edges.length} ліній
                       </span>
                     </div>

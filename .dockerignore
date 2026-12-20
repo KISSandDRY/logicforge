@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/dist
+**/coverage
+*.tsbuildinfo
+**/*.tsbuildinfo
+.git
+logs
+server/logs
+server/.data
+client/.impeccable
+.impeccable
+.agents
+.codex
+.vscode

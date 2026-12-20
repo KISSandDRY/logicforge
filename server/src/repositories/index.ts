@@ -25,6 +25,7 @@ export async function initializeRepository(): Promise<IStorageRepository> {
     return activeRepo;
   }
 
+  await prismaRepo.disconnect().catch(() => {});
   logger.warn(
     'СУБД PostgreSQL недоступна за DATABASE_URL — активовано локальне резервне сховище EmbeddedRepository.',
   );
@@ -37,4 +38,11 @@ export function getRepository(): IStorageRepository {
     activeRepo = new EmbeddedRepository({ inMemoryOnly: config.nodeEnv === 'test' });
   }
   return activeRepo;
+}
+
+export async function shutdownRepository(): Promise<void> {
+  if (!activeRepo) return;
+  const current = activeRepo;
+  activeRepo = null;
+  await current.disconnect?.();
 }

@@ -257,9 +257,54 @@ export function sanitizeAndValidateCircuitDocument(
 
   const normalized = normalizeCircuitNodesWithCatalog(doc);
 
-  if (strictPinRefs) {
-    const pinLookup = new Map<string, Set<string>>();
-    for (const node of normalized.nodes) {
+  validateGraphIntegrity(normalized.nodes, normalized.edges, strictPinRefs, 'Головна схема');
+  if (normalized.customDefinitions) {
+    const seenIcIds = new Set<string>();
+    for (const ic of normalized.customDefinitions) {
+      if (seenIcIds.has(ic.id)) {
+        throw new CircuitImportValidationError(`Дублікат ідентифікатора Custom IC: ${ic.id}.`);
+      }
+      seenIcIds.add(ic.id);
+      const icNormalized = normalizeCircuitNodesWithCatalog({
+        ...normalized,
+        nodes: ic.internalCircuit.nodes,
+        edges: ic.internalCircuit.edges,
+      });
+      ic.internalCircuit.nodes = icNormalized.nodes;
+      validateGraphIntegrity(
+        ic.internalCircuit.nodes,
+        ic.internalCircuit.edges,
+        strictPinRefs,
+        `Custom IC «${ic.code}»`,
+      );
+    }
+  }
+
+  return normalized;
+}
+
+/**
+ * Перевіряє унікальність вузлів/провідників, відсутність вироджених петель на один і той же пін
+ * та (за strictPinRefs) існування виводів усіх ребер.
+ */
+function validateGraphIntegrity(
+  nodes: CircuitDocument['nodes'],
+  edges: CircuitDocument['edges'],
+  strictPinRefs: boolean,
+  scopeLabel: string,
+): void {
+  const seenNodeIds = new Set<string>();
+  const pinLookup = new Map<string, Set<string>>();
+
+  for (const node of nodes) {
+    if (seenNodeIds.has(node.id)) {
+      throw new CircuitImportValidationError(
+        `${scopeLabel}: виявлено дублікат ідентифікатора вузла ${node.id}.`,
+      );
+    }
+    seenNodeIds.add(node.id);
+
+    if (strictPinRefs) {
       const validIds = new Set<string>();
       if (node.type !== 'CUSTOM_IC') {
         const meta = getCatalogItem(node.type as ComponentType);
@@ -269,8 +314,24 @@ export function sanitizeAndValidateCircuitDocument(
       }
       pinLookup.set(node.id, validIds);
     }
+  }
 
-    for (const edge of normalized.edges) {
+  const seenEdgeIds = new Set<string>();
+  for (const edge of edges) {
+    if (seenEdgeIds.has(edge.id)) {
+      throw new CircuitImportValidationError(
+        `${scopeLabel}: виявлено дублікат ідентифікатора провідника ${edge.id}.`,
+      );
+    }
+    seenEdgeIds.add(edge.id);
+
+    if (edge.sourceNodeId === edge.targetNodeId && edge.sourcePinId === edge.targetPinId) {
+      throw new CircuitImportValidationError(
+        `${scopeLabel}: провідник ${edge.id} не може з'єднувати вивід сам із собою (${edge.sourceNodeId}.${edge.sourcePinId}).`,
+      );
+    }
+
+    if (strictPinRefs) {
       const srcPins = pinLookup.get(edge.sourceNodeId);
       const dstPins = pinLookup.get(edge.targetNodeId);
       if (!srcPins || !srcPins.has(edge.sourcePinId)) {
@@ -285,8 +346,6 @@ export function sanitizeAndValidateCircuitDocument(
       }
     }
   }
-
-  return normalized;
 }
 
 const storedUserSchema = z.object({

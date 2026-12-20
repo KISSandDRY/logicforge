@@ -3,7 +3,7 @@ import {
   PRESET_CIRCUITS,
   analyzeCircuitGraph,
   generateEngineeringReport,
-  stripUnsafeKeys,
+  sanitizeAndValidateCircuitDocument,
   type CircuitDetailDTO,
   type CircuitDocument,
 } from '@logicforge/shared-types';
@@ -77,7 +77,7 @@ function sanitizeAndAnalyzeSchema(rawSchema: unknown): {
   doc: CircuitDocument;
   timing: ReturnType<typeof analyzeCircuitGraph>;
 } {
-  const doc = stripUnsafeKeys(rawSchema) as CircuitDocument;
+  const doc = sanitizeAndValidateCircuitDocument(rawSchema, { strictPinRefs: true });
   const timing = analyzeCircuitGraph(doc);
   return { doc, timing };
 }

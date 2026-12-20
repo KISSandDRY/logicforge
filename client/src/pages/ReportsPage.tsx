@@ -15,6 +15,11 @@ import { AuthGateModal } from '../components/ui/AuthGateModal';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { api } from '../services/api';
+import {
+  downloadBlobFile,
+  formatCsvBomContent,
+  sanitizeDownloadFilename,
+} from '../utils/fileExport';
 
 export const ReportsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -93,20 +98,9 @@ export const ReportsPage: React.FC = () => {
       setAuthGateFeature('експорт конструкторської специфікації BOM (.csv)');
       return;
     }
-    const header = 'Тип;Найменування;Категорія;Кількість;Позначення;Затримка_нс\n';
-    const body = report.bom
-      .map(
-        (b) =>
-          `${b.type};"${b.name}";${b.category};${b.quantity};"${b.designators.join(', ')}";${b.unitDelayNs}`,
-      )
-      .join('\n');
-    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bom_${targetId}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const csvContent = formatCsvBomContent(report.bom);
+    const safeFile = `${sanitizeDownloadFilename(`bom_${targetId}`, 'bom_export')}.csv`;
+    downloadBlobFile(csvContent, 'text/csv;charset=utf-8;', safeFile);
   };
 
   const handlePrintPdf = () => {
@@ -233,10 +227,10 @@ export const ReportsPage: React.FC = () => {
 
             <div className="flex items-start justify-between gap-6 border-b border-gray-300 px-3.5 py-2.5">
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-bold leading-tight text-black break-words">
+                <h2 className="text-base font-bold leading-tight text-black break-words">
                   {report.circuitTitle}
                 </h2>
-                <p className="mt-1 text-[10px] text-gray-700">
+                <p className="mt-1 text-[11px] text-gray-700">
                   Категорія: <strong className="text-black">{report.category}</strong> • Сформовано:{' '}
                   <span className="font-mono">
                     {new Date(report.generatedAt).toLocaleString('uk-UA')}
@@ -244,7 +238,7 @@ export const ReportsPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="shrink-0 text-right text-[10px] leading-snug space-y-0.5 whitespace-nowrap">
+              <div className="shrink-0 text-right text-[11px] leading-snug space-y-0.5 whitespace-nowrap">
                 <div>
                   <span className="font-bold">Розробив:</span> {authorDisplayName}{' '}
                   {authorHandle && (
@@ -259,7 +253,7 @@ export const ReportsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-4 divide-x divide-gray-300 text-[10px]">
+            <div className="grid grid-cols-4 divide-x divide-gray-300 text-[11px]">
               <div className="px-3 py-1.5">
                 <div className="text-[9px] text-gray-600">Елементів / Ліній / Вузлів</div>
                 <div className="mt-0.5 font-mono text-[11px] font-bold text-black">
@@ -462,7 +456,7 @@ export const ReportsPage: React.FC = () => {
                 3. ВЕРИФІКАЦІЙНА ТАБЛИЦЯ ІСТИННОСТІ ТА СИНТЕЗОВАНІ ВИРАЗИ ДДНФ
               </div>
               <div className="p-3 space-y-2.5">
-                <div className="win95-inset bg-win-highlight p-3 space-y-1.5">
+                <div className="win95-inset overflow-x-auto bg-win-highlight p-3 space-y-1.5">
                   {Object.entries(report.truthTable.canonicalSopExpressions).map(([k, v]) => (
                     <BooleanSopFormula key={k} outputName={k} expression={v} />
                   ))}

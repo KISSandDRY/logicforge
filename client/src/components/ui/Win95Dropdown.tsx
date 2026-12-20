@@ -122,6 +122,7 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         setOpen(false);
+        requestAnimationFrame(() => triggerRef.current?.focus());
       }
     };
     const onScrollOrResize = () => updatePopupPosition();
@@ -137,6 +138,14 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
       window.removeEventListener('scroll', onScrollOrResize, true);
     };
   }, [open, options, updatePopupPosition, value]);
+
+  useEffect(() => {
+    if (!open) return;
+    const activeOpt = popupRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${highlightedIdx}"]`,
+    );
+    activeOpt?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIdx, open]);
 
   const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return;
@@ -154,12 +163,22 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
       } else if (options.length > 0) {
         setHighlightedIdx((idx) => (idx - 1 + options.length) % options.length);
       }
+    } else if (e.key === 'Home' && open && options.length > 0) {
+      e.preventDefault();
+      setHighlightedIdx(0);
+    } else if (e.key === 'End' && open && options.length > 0) {
+      e.preventDefault();
+      setHighlightedIdx(options.length - 1);
     } else if (e.key === 'Enter' && open && options[highlightedIdx]) {
       e.preventDefault();
       onChange(options[highlightedIdx].value);
       setOpen(false);
+      requestAnimationFrame(() => triggerRef.current?.focus());
     }
   };
+
+  const activeOptionId =
+    open && options[highlightedIdx] ? `${listboxId}-opt-${highlightedIdx}` : undefined;
 
   const listboxContent = (
     <div
@@ -180,7 +199,7 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
       {groupedSections.map((group) => (
         <div key={group.title || '_default'} className="mb-0.5 last:mb-0">
           {group.title && (
-            <div className="border-b border-win-shadow bg-win-bg px-2 py-1 text-[10.5px] font-bold uppercase tracking-wide text-win-ink">
+            <div className="border-b border-win-shadow bg-win-bg px-2 py-1 text-xs font-bold uppercase tracking-wide text-win-ink">
               {group.title}
             </div>
           )}
@@ -190,17 +209,21 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
             return (
               <button
                 key={opt.value}
+                id={`${listboxId}-opt-${flatIndex}`}
                 type="button"
+                tabIndex={-1}
                 role="option"
                 aria-selected={isSelected}
+                data-option-index={flatIndex}
                 data-option-value={opt.value}
                 onMouseEnter={() => setHighlightedIdx(flatIndex)}
                 onClick={() => {
                   onChange(opt.value);
                   setOpen(false);
+                  requestAnimationFrame(() => triggerRef.current?.focus());
                 }}
                 style={{ borderRadius: '0px' }}
-                className={`block w-full truncate px-2 py-1 text-left text-xs ${
+                className={`block w-full min-h-7 max-md:min-h-11 coarse:min-h-11 truncate px-2 py-1 text-left text-xs ${
                   isSelected || isActive
                     ? 'bg-win-navy font-bold text-win-highlight'
                     : 'bg-win-highlight font-normal text-win-ink hover:bg-win-navy hover:text-win-highlight'
@@ -227,18 +250,19 @@ export const Win95Dropdown: React.FC<Win95DropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
+        aria-activedescendant={activeOptionId}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
         style={{ borderRadius: '0px' }}
-        className="win95-field flex min-h-7 coarse:min-h-9 w-full items-center justify-between gap-1.5 bg-win-highlight pl-2 pr-0.5 py-0.5 text-left text-xs font-bold text-win-ink disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
+        className="win95-field flex min-h-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 w-full items-center justify-between gap-1.5 bg-win-highlight pl-2 pr-0.5 py-0.5 text-left text-xs font-bold text-win-ink disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
       >
         <span className="min-w-0 flex-1 truncate">{selectedOption?.label ?? placeholder}</span>
         <span
           aria-hidden="true"
           className="win95-outset inline-flex h-5 w-5 shrink-0 items-center justify-center bg-win-bg"
         >
-          <svg width="9" height="6" viewBox="0 0 9 6" fill="none">
-            <polygon points="0,0 9,0 4.5,5.5" fill="#000000" />
+          <svg width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true">
+            <polygon points="0,0 9,0 4.5,5.5" fill="var(--win-ink)" />
           </svg>
         </span>
       </button>

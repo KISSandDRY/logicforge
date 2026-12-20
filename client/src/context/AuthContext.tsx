@@ -1,9 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { safeParseUserDto, type UserDTO } from '@logicforge/shared-types';
-import { api, getStoredToken, setStoredToken } from '../services/api';
+import { ApiError, api, getStoredToken, isOfflineApiError, setStoredToken } from '../services/api';
 
 const USER_STORAGE_KEY = 'logicforge_user';
-const TOKEN_STORAGE_KEY = 'logicforge_token';
 
 interface AuthContextValue {
   user: UserDTO | null;
@@ -21,6 +20,21 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function createOfflineStudentUser(email: string, username?: string, fullName?: string): UserDTO {
+  const fallbackName = email.split('@')[0] || 'engineer';
+  const safeUsername = username?.trim() || fallbackName;
+  const safeFullName =
+    fullName?.trim() || safeUsername.charAt(0).toUpperCase() + safeUsername.slice(1);
+  return {
+    id: `u-local-${safeUsername}`,
+    email,
+    username: safeUsername,
+    fullName: safeFullName,
+    role: 'STUDENT',
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserDTO | null>(() => {
     try {
@@ -31,13 +45,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [loading, setLoading] = useState<boolean>(true);
 
+  const clearLocalSession = useCallback(() => {
+    setStoredToken(null);
+    try {
+      localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setUser(null);
+  }, []);
+
+  const saveSession = useCallback((token: string, nextUser: UserDTO) => {
+    setStoredToken(token);
+    try {
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+    } catch {
+      // ignore storage quota errors
+    }
+    setUser(nextUser);
+  }, []);
+
   useEffect(() => {
-    const token = getStoredToken() ?? localStorage.getItem(TOKEN_STORAGE_KEY);
+    const token = getStoredToken();
     if (!token) {
       setLoading(false);
       return;
     }
-    setStoredToken(token);
     if (token.startsWith('local-session-')) {
       setLoading(false);
       return;
@@ -46,50 +79,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .me()
       .then((res) => {
         if (res?.user) {
-          setUser(res.user);
-          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.user));
+          saveSession(token, res.user);
         }
       })
-      .catch(() => {
-        // Якщо використовується офлайн-сесія — зберігаємо локальний профіль
+      .catch((err) => {
+        // Invalid or expired token must invalidate the stale local user immediately
+        if (
+          err instanceof ApiError &&
+          (err.status === 401 || err.status === 403 || err.status === 404)
+        ) {
+          clearLocalSession();
+        }
       })
       .finally(() => setLoading(false));
-  }, []);
-
-  const saveSession = (token: string, nextUser: UserDTO) => {
-    setStoredToken(token);
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
-    setUser(nextUser);
-  };
+  }, [clearLocalSession, saveSession]);
 
   const login = async (email: string, password: string) => {
     try {
       const res = await api.login({ email, password });
       if (!res?.user || !res?.token) {
-        throw new Error('API unavailable: invalid response payload');
+        throw new ApiError('API unavailable: invalid response payload', {
+          isOfflineUnavailable: true,
+        });
       }
       saveSession(res.token, res.user);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      const isOfflineUnavailable =
-        msg.includes('Failed to fetch') ||
-        msg.includes('NetworkError') ||
-        msg.includes('API unavailable') ||
-        msg.includes('HTTP Error 5') ||
-        msg.includes('HTTP Error 404') ||
-        msg.includes('HTTP Error 405');
-      // Якщо сервер недоступний (офлайн-режим), створюємо локальну авторизовану сесію
-      if (isOfflineUnavailable) {
-        const localName = email.split('@')[0] || 'engineer';
-        saveSession(`local-session-${Date.now()}`, {
-          id: `u-local-${localName}`,
-          email,
-          username: localName,
-          fullName: localName.charAt(0).toUpperCase() + localName.slice(1),
-          role: 'STUDENT',
-          createdAt: new Date().toISOString(),
-        });
+      if (isOfflineApiError(err)) {
+        saveSession(`local-session-${Date.now()}`, createOfflineStudentUser(email));
         return;
       }
       throw err;
@@ -105,27 +121,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.register(payload);
       if (!res?.user || !res?.token) {
-        throw new Error('API unavailable: invalid response payload');
+        throw new ApiError('API unavailable: invalid response payload', {
+          isOfflineUnavailable: true,
+        });
       }
       saveSession(res.token, res.user);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      const isOfflineUnavailable =
-        msg.includes('Failed to fetch') ||
-        msg.includes('NetworkError') ||
-        msg.includes('API unavailable') ||
-        msg.includes('HTTP Error 5') ||
-        msg.includes('HTTP Error 404') ||
-        msg.includes('HTTP Error 405');
-      if (isOfflineUnavailable) {
-        saveSession(`local-session-${Date.now()}`, {
-          id: `u-local-${payload.username}`,
-          email: payload.email,
-          username: payload.username,
-          fullName: payload.fullName,
-          role: 'STUDENT',
-          createdAt: new Date().toISOString(),
-        });
+      if (isOfflineApiError(err)) {
+        saveSession(
+          `local-session-${Date.now()}`,
+          createOfflineStudentUser(payload.email, payload.username, payload.fullName),
+        );
         return;
       }
       throw err;
@@ -136,23 +142,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.demoLogin();
       saveSession(res.token, res.user);
-    } catch {
-      saveSession('local-session-token', {
-        id: 'u-demo-lpnu-001',
-        email: 'engineer@logicforge.eda',
-        username: 'digital_engineer',
-        fullName: 'Інженер-схемотехнік',
-        role: 'STUDENT',
-        createdAt: new Date().toISOString(),
-      });
+    } catch (err) {
+      if (isOfflineApiError(err)) {
+        saveSession('local-session-token', {
+          id: 'u-demo-lpnu-001',
+          email: 'engineer@logicforge.eda',
+          username: 'digital_engineer',
+          fullName: 'Інженер-схемотехнік',
+          role: 'STUDENT',
+          createdAt: new Date().toISOString(),
+        });
+        return;
+      }
+      throw err;
     }
   };
 
   const logout = () => {
-    setStoredToken(null);
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
-    setUser(null);
+    clearLocalSession();
     void api.logout().catch(() => {});
   };
 

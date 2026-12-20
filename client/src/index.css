@@ -10,7 +10,9 @@
   --win-shadow-darker: #000000;
   --win-titlebar-start: #000080;
   --win-titlebar-end: #0b67a8;
-  --win-teal: #008080;
+  --win-teal: #005656;
+  --win-selection-tint: #eef4ff;
+  --cad-bevel: #d4d4d4;
   --win-titlebar: linear-gradient(
     90deg,
     var(--win-titlebar-start) 0%,
@@ -21,16 +23,16 @@
   --win-ink: #000000;
   --win-ink-muted: #3b3b3b;
 
-  /* Класичні апаратні кольори VGA / IEEE 1164 без пастельних заливок */
-  --logic-1: #008000;
+  /* Класичні апаратні кольори VGA / IEEE 1164 (налаштовані під контраст WCAG AA >= 4.5:1 на #c0c0c0 і #ffffff) */
+  --logic-1: #005a00;
   --logic-1-wire: #009900;
   --logic-1-bg: #ffffff;
-  --logic-1-border: #008000;
+  --logic-1-border: #005a00;
   --logic-0: #1a1a1a;
   --logic-0-bg: #efefef;
-  --logic-z: #806000;
+  --logic-z: #634900;
   --logic-z-bg: #f8f6ee;
-  --logic-x: #cc0000;
+  --logic-x: #9e0000;
   --logic-x-bg: #fff2f2;
 }
 
@@ -117,7 +119,9 @@
 
   input.win95-field,
   select.win95-field,
-  textarea.win95-field {
+  textarea.win95-field,
+  input.win95-field-error {
+    min-height: 2.75rem;
     font-size: 1rem;
     line-height: 1.25;
   }
@@ -125,7 +129,9 @@
   @media (min-width: 768px) and (pointer: fine) {
     input.win95-field,
     select.win95-field,
-    textarea.win95-field {
+    textarea.win95-field,
+    input.win95-field-error {
+      min-height: 1.75rem;
       font-size: 0.75rem;
       line-height: 1.25;
     }
@@ -209,9 +215,15 @@
 
   @media (pointer: coarse) {
     .win95-button {
-      min-height: 2.25rem;
-      min-width: 2.25rem;
+      min-height: 2.75rem;
+      min-width: 2.75rem;
     }
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--win-titlebar-inactive);
+    opacity: 1;
   }
 
   /* Полотно принципової схеми всередині вдавленого вікна .win95-inset */
@@ -253,14 +265,14 @@
       content: 'LOGICFORGE САПР • КОНСТРУКТОРСЬКА ДОКУМЕНТАЦІЯ';
       font-family: 'Courier New', monospace;
       font-size: 7.5pt;
-      color: #333333;
+      color: #3b3b3b;
     }
 
     @top-right {
       content: 'ДСТУ / ЄСКД 2.701';
       font-family: 'Courier New', monospace;
       font-size: 7.5pt;
-      color: #333333;
+      color: #3b3b3b;
     }
 
     @bottom-left {

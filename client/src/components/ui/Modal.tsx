@@ -128,9 +128,9 @@ export const Modal: React.FC<ModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Закрити діалогове вікно"
-            className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 shrink-0 items-center justify-center touch-manipulation text-win-ink focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black focus-visible:outline-offset-[-4px]"
+            className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 shrink-0 items-center justify-center touch-manipulation text-win-ink focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black focus-visible:outline-offset-[-4px]"
           >
-            <X className="h-3.5 w-3.5 stroke-[2.5]" />
+            <X className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
           </button>
         </div>
 

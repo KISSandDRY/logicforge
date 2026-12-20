@@ -45,7 +45,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
         ? (node.properties.switchState ?? '0')
         : (node.pins.find((p) => p.id === pinId)?.state ?? 'Z'));
 
-    const strokeColor = selected ? 'var(--win-titlebar-start)' : '#000000';
+    const strokeColor = selected ? 'var(--win-titlebar-start)' : 'var(--win-ink)';
     const strokeWidth = selected ? 2.4 : 2;
     const isDipChip = meta.symbolVariant === 'dip-ic';
     const isShapedGate = meta.symbolVariant === 'shaped-gate';
@@ -57,7 +57,11 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
     const bodyWidth = Math.max(24, node.width - leftInset - rightInset);
     const bodyEnd = leftInset + bodyWidth;
 
-    const bodyFill = selected ? '#f0f5ff' : isDipChip ? '#f4f4f0' : '#ffffff';
+    const bodyFill = selected
+      ? 'var(--win-selection-tint)'
+      : isDipChip
+        ? '#f4f4f0'
+        : 'var(--win-canvas)';
     const icPartNumber = meta.icCode;
     const notchCx = leftInset + bodyWidth / 2;
 
@@ -76,7 +80,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
           x={isShapedGate ? 24 : leftInset}
           y={-6}
           textAnchor="start"
-          fill={selected ? 'var(--win-titlebar-start)' : '#000000'}
+          fill={selected ? 'var(--win-titlebar-start)' : 'var(--win-ink)'}
           fontSize={11}
           fontWeight={800}
           fontFamily={UI_FONT}
@@ -90,7 +94,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
             x={bodyEnd}
             y={-6}
             textAnchor="end"
-            fill="#3b3b3b"
+            fill="var(--win-ink-muted)"
             fontSize={9}
             fontWeight={700}
             fontFamily={MONO_FONT}
@@ -119,8 +123,8 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
                       y={pin.offset.y - 2.8}
                       width={isLeft ? leftInset - 2 : rightInset - 2}
                       height={5.6}
-                      fill="#c0c0c0"
-                      stroke="#000000"
+                      fill="var(--win-bg)"
+                      stroke="var(--win-ink)"
                       strokeWidth={1.1}
                     />
                   </g>
@@ -133,7 +137,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
                   y1={pin.offset.y}
                   x2={isLeft ? leftInset : node.width}
                   y2={pin.offset.y}
-                  stroke="#000000"
+                  stroke="var(--win-ink)"
                   strokeWidth={2}
                   className="pointer-events-none"
                 />
@@ -154,21 +158,21 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
                 <polyline
                   points={`${leftInset + 2},${node.height - 2} ${leftInset + 2},2 ${bodyEnd - 2},2`}
                   fill="none"
-                  stroke="#ffffff"
+                  stroke="var(--win-highlight)"
                   strokeWidth={1.2}
                   className="pointer-events-none"
                 />
                 <polyline
                   points={`${bodyEnd - 2},2 ${bodyEnd - 2},${node.height - 2} ${leftInset + 2},${node.height - 2}`}
                   fill="none"
-                  stroke="#808080"
+                  stroke="var(--win-shadow-dark)"
                   strokeWidth={1.2}
                   className="pointer-events-none"
                 />
                 <path
                   d={`M ${notchCx - 8} 1 A 8 8 0 0 0 ${notchCx + 8} 1 Z`}
-                  fill="#c0c0c0"
-                  stroke="#000000"
+                  fill="var(--win-bg)"
+                  stroke="var(--win-ink)"
                   strokeWidth={1.2}
                   className="pointer-events-none"
                 />
@@ -185,8 +189,8 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
                     cx={isLeft ? leftInset - 3.3 : bodyEnd + 3.3}
                     cy={invPin.offset.y}
                     r={2.9}
-                    fill="#ffffff"
-                    stroke="#000000"
+                    fill="var(--win-highlight)"
+                    stroke="var(--win-ink)"
                     strokeWidth={1.4}
                     className="pointer-events-none"
                   />
@@ -200,7 +204,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
                   key={`clk_edge_${clkPin.id}`}
                   points={`${leftInset},${clkPin.offset.y - 4.5} ${leftInset + 7},${clkPin.offset.y} ${leftInset},${clkPin.offset.y + 4.5}`}
                   fill="none"
-                  stroke="#000000"
+                  stroke="var(--win-ink)"
                   strokeWidth={1.5}
                   className="pointer-events-none"
                 />
@@ -224,7 +228,7 @@ export const CircuitNode: React.FC<CircuitNodeProps> = React.memo(
             x={bodyEnd - 5}
             y={node.height - 5}
             textAnchor="end"
-            fill="#3b3b3b"
+            fill="var(--win-ink-muted)"
             fontSize={8}
             fontWeight={700}
             fontFamily={MONO_FONT}

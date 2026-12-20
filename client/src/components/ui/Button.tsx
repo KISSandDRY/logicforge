@@ -21,10 +21,10 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  xs: 'min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2 py-1 text-[11px] gap-1',
-  sm: 'min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 px-2.5 py-1 text-xs gap-1.5',
-  md: 'min-h-8 min-w-8 coarse:min-h-9 coarse:min-w-9 px-3.5 py-1.5 text-xs font-bold gap-1.5',
-  lg: 'min-h-9 min-w-9 px-5 py-2 text-sm font-bold gap-2',
+  xs: 'min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2 py-1 text-xs gap-1',
+  sm: 'min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-2.5 py-1 text-xs gap-1.5',
+  md: 'min-h-8 min-w-8 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-3.5 py-1.5 text-xs font-bold gap-1.5',
+  lg: 'min-h-9 min-w-9 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 px-5 py-2 text-sm font-bold gap-2',
 };
 
 export function getButtonClassName(
@@ -70,7 +70,11 @@ export const Button: React.FC<ButtonProps> = ({
           <span className="sr-only">Виконання...</span>
         </>
       ) : (
-        icon
+        icon && (
+          <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center">
+            {icon}
+          </span>
+        )
       )}
       {children}
     </button>

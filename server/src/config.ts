@@ -39,6 +39,30 @@ function resolveCorsOrigins(nodeEnv: string): string {
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 
+function resolvePort(rawPort: string | undefined): number {
+  if (!rawPort) return 4000;
+  const parsed = Number(rawPort);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new Error(`SECURITY CONFIG ERROR: Invalid PORT "${rawPort}". Expected integer 1..65535.`);
+  }
+  return parsed;
+}
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+function resolveLogLevel(raw: string | undefined): LogLevel {
+  const normalized = raw?.trim().toLowerCase();
+  if (
+    normalized === 'debug' ||
+    normalized === 'info' ||
+    normalized === 'warn' ||
+    normalized === 'error'
+  ) {
+    return normalized;
+  }
+  return 'info';
+}
+
 export const DEMO_USER_CONFIG = {
   id: 'u-demo-lpnu-001',
   email: 'student@lpnu.ua',
@@ -49,8 +73,9 @@ export const DEMO_USER_CONFIG = {
 };
 
 export const config = {
-  port: Number(process.env.PORT ?? 4000),
+  port: resolvePort(process.env.PORT),
   nodeEnv,
+  logLevel: resolveLogLevel(process.env.LOG_LEVEL),
   databaseUrl: process.env.DATABASE_URL ?? '',
   jwtSecret: resolveJwtSecret(nodeEnv),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '24h',

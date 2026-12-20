@@ -15,6 +15,7 @@ import { BooleanSopFormula, MathFormula } from '../ui/MathFormula';
 import { Modal } from '../ui/Modal';
 import { Win95Dropdown } from '../ui/Win95Dropdown';
 import { Win95NumberInput } from '../ui/Win95NumberInput';
+import { downloadBlobFile, sanitizeDownloadFilename } from '../../utils/fileExport';
 
 export interface DetectedCustomIcPins {
   inputs: Array<{ id: string; name: string; mappedNodeId: string }>;
@@ -258,13 +259,8 @@ export const EditorModals: React.FC<EditorModalsProps> = ({
             size="sm"
             icon={<Download className="h-3.5 w-3.5" />}
             onClick={() => {
-              const blob = new Blob([jsonText], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `${doc.metadata.title.replace(/\s+/g, '_').toLowerCase()}.json`;
-              a.click();
-              URL.revokeObjectURL(url);
+              const safeName = `${sanitizeDownloadFilename(doc.metadata.title.toLowerCase(), 'logicforge_circuit')}.json`;
+              downloadBlobFile(jsonText, 'application/json', safeName);
             }}
           >
             Завантажити .json
@@ -351,7 +347,7 @@ export const EditorModals: React.FC<EditorModalsProps> = ({
               detectedCustomIcPins.inputs.map((p) => (
                 <span
                   key={p.id}
-                  className="win95-outset bg-win-highlight px-1.5 py-0.5 font-mono text-[10px]"
+                  className="win95-outset bg-win-highlight px-1.5 py-0.5 font-mono text-xs"
                 >
                   {p.name} → {p.id}
                 </span>
@@ -366,7 +362,7 @@ export const EditorModals: React.FC<EditorModalsProps> = ({
               detectedCustomIcPins.outputs.map((p) => (
                 <span
                   key={p.id}
-                  className="win95-outset bg-win-highlight px-1.5 py-0.5 font-mono text-[10px] text-win-navy"
+                  className="win95-outset bg-win-highlight px-1.5 py-0.5 font-mono text-xs text-win-navy"
                 >
                   {p.name} → {p.id}
                 </span>

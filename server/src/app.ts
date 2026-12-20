@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { CircuitImportValidationError } from '@logicforge/shared-types';
 import { ZodError } from 'zod';
 import { config } from './config';
 import { getRepository } from './repositories';
@@ -16,7 +18,10 @@ import { logger } from './utils/logger';
 export interface AppOptions {
   authRateLimitMax?: number;
   writeRateLimitMax?: number;
+  simulateRateLimitMax?: number;
 }
+
+const REQUEST_ID_PATTERN = /^[a-zA-Z0-9._-]{1,64}$/;
 
 export function createApp(options?: AppOptions): express.Express {
   const app = express();
@@ -30,6 +35,7 @@ export function createApp(options?: AppOptions): express.Express {
     .map((origin) => origin.trim().replace(/\/$/, ''))
     .filter(Boolean);
   const allowedOriginSet = new Set(allowedOrigins);
+  const allowsHttpOrigin = allowedOrigins.some((origin) => origin.startsWith('http://'));
 
   app.use(
     helmet({
@@ -45,10 +51,12 @@ export function createApp(options?: AppOptions): express.Express {
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],
+          ...(allowsHttpOrigin ? { upgradeInsecureRequests: null } : {}),
         },
       },
       xContentTypeOptions: true,
       frameguard: { action: 'deny' },
+      hsts: allowsHttpOrigin ? false : undefined,
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
   );
@@ -77,6 +85,34 @@ export function createApp(options?: AppOptions): express.Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
+  app.use((req, res, next) => {
+    const rawHeaderId = req.headers['x-request-id'];
+    const requestId =
+      typeof rawHeaderId === 'string' && REQUEST_ID_PATTERN.test(rawHeaderId)
+        ? rawHeaderId
+        : crypto.randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    const startNs = process.hrtime.bigint();
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+      const meta = {
+        requestId,
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        durationMs: Number(durationMs.toFixed(1)),
+      };
+      if (res.statusCode >= 500) {
+        logger.error('HTTP запит завершився помилкою сервера', meta);
+      } else if (res.statusCode >= 400) {
+        logger.warn('HTTP запит відхилено', meta);
+      } else if (req.path !== '/api/health') {
+        logger.debug('HTTP запит оброблено', meta);
+      }
+    });
+    next();
+  });
+
   const authRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: options?.authRateLimitMax ?? 25,
@@ -94,12 +130,21 @@ export function createApp(options?: AppOptions): express.Express {
     message: { error: 'Перевищено ліміт запитів на зміну даних. Повторіть пізніше.' },
   });
 
+  const simulateRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: options?.simulateRateLimitMax ?? 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Перевищено ліміт обчислень симуляції за хвилину. Повторіть пізніше.' },
+  });
+
   app.get('/api/health', (_req, res) => {
     const repo = getRepository();
     res.json({
       status: 'ok',
       service: 'LogicForge Simulation API',
       storageDriver: repo.driverName,
+      uptimeSec: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   });
@@ -118,7 +163,7 @@ export function createApp(options?: AppOptions): express.Express {
 
   app.use('/api/circuits', writeRateLimiter, circuitRouter);
   app.use('/api/components', writeRateLimiter, componentRouter);
-  app.use('/api/simulate', writeRateLimiter, simulationRouter);
+  app.use('/api/simulate', writeRateLimiter, simulateRateLimiter, simulationRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Маршрут REST API не знайдено.' });
@@ -126,7 +171,7 @@ export function createApp(options?: AppOptions): express.Express {
 
   app.use(
     (
-      err: Error & { status?: number; type?: string },
+      err: Error & { status?: number; type?: string; code?: string },
       _req: Request,
       res: Response,
       _next: NextFunction,
@@ -138,8 +183,27 @@ export function createApp(options?: AppOptions): express.Express {
         });
         return;
       }
+      if (err instanceof CircuitImportValidationError) {
+        res.status(400).json({
+          error: err.message,
+          ...(err.issues.length > 0 ? { details: err.issues } : {}),
+        });
+        return;
+      }
       if (err instanceof ZodError) {
         res.status(400).json({ error: 'Помилка валідації вхідних параметрів запиту.' });
+        return;
+      }
+      if (err.code === 'P2002') {
+        res.status(409).json({ error: 'Конфлікт унікальності: запис із такими даними вже існує.' });
+        return;
+      }
+      if (err.code === 'P2025') {
+        res.status(404).json({ error: 'Запитуваний запис у базі даних не знайдено.' });
+        return;
+      }
+      if (err.code === 'P2003') {
+        res.status(400).json({ error: 'Порушення посилальної цілісності даних.' });
         return;
       }
       if (err.type === 'entity.too.large' || err.status === 413) {

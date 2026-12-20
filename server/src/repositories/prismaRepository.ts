@@ -1,6 +1,5 @@
 import { PrismaClient, type Prisma } from '@prisma/client';
 import {
-  analyzeCircuitGraph,
   buildFullAdderPreset,
   circuitDocumentSchema,
   customIcDefinitionSchema,
@@ -11,6 +10,8 @@ import {
   type CircuitSummaryDTO,
   type CustomICDefinition,
 } from '@logicforge/shared-types';
+import { logger } from '../utils/logger';
+import { buildRestoreRevisionUpdateInput } from './revisionHelper';
 import type {
   CreateCircuitInput,
   IStorageRepository,
@@ -29,6 +30,7 @@ function parseCircuitDocFromDb(raw: Prisma.JsonValue): CircuitDocument {
   if (parsed.success) {
     return parsed.data as CircuitDocument;
   }
+  logger.warn('Невалідний schemaJson у БД — застосовано резервний пресет Full Adder');
   return buildFullAdderPreset();
 }
 
@@ -38,6 +40,7 @@ function parseCustomIcFromDb(raw: Prisma.JsonValue, id: string): CustomICDefinit
   if (parsed.success) {
     return { ...(parsed.data as CustomICDefinition), id };
   }
+  logger.warn('Невалідний definitionJson Custom IC у БД', { customIcId: id });
   return {
     id,
     name: 'Користувацька ІМС',
@@ -377,19 +380,10 @@ export class PrismaRepository implements IStorageRepository {
     const circuit = await this.getCircuitById(circuitId);
     if (!rev || !rev.schemaJson || !circuit) return null;
 
-    const timing = analyzeCircuitGraph(rev.schemaJson);
-    return this.updateCircuit(circuitId, {
-      title: circuit.title,
-      description: circuit.description,
-      category: circuit.category,
-      isPublic: circuit.isPublic,
-      tags: circuit.tags,
-      schemaJson: rev.schemaJson,
-      criticalPathNs: timing.criticalPathDelayNs,
-      maxClockMhz: timing.maxClockFrequencyMhz,
-      editorUserId: userId,
-      commitMessage: `Відновлено з ревізії v${versionNumber}`,
-    });
+    return this.updateCircuit(
+      circuitId,
+      buildRestoreRevisionUpdateInput(circuit, rev.schemaJson, versionNumber, userId),
+    );
   }
 
   public async listCustomComponents(viewerUserId?: string): Promise<CustomICDefinition[]> {
@@ -490,5 +484,9 @@ export class PrismaRepository implements IStorageRepository {
       take: 25,
     });
     return rows.map(mapSimulationRun);
+  }
+
+  public async disconnect(): Promise<void> {
+    await this.prisma.$disconnect();
   }
 }

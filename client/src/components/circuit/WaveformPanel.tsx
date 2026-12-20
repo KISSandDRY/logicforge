@@ -423,7 +423,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
                 onClick={() => setFollowSignal((v) => !v)}
                 className={`${
                   followSignal ? 'win95-button-pressed font-bold' : 'win95-button font-bold'
-                } mr-2 inline-flex min-h-7 coarse:min-h-9 items-center gap-1 px-2 py-0.5 text-xs touch-manipulation text-win-ink`}
+                } mr-2 inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 items-center gap-1 px-2 py-0.5 text-xs touch-manipulation text-win-ink`}
                 title={
                   followSignal
                     ? 'Слідкування за сигналом увімкнено (клік або прокрутка вліво — пауза фіксації)'
@@ -443,19 +443,19 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
                 type="button"
                 aria-label="Зменшити масштаб часової осі"
                 onClick={() => setTimeZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center justify-center p-1 touch-manipulation text-win-ink"
+                className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center justify-center p-1 touch-manipulation text-win-ink"
                 title="Зменшити масштаб часової осі (або колесо миші)"
               >
                 <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-              <span className="win95-statusbar-cell inline-flex min-h-7 coarse:min-h-9 w-12 items-center justify-center font-mono text-xs font-bold text-win-ink">
+              <span className="win95-statusbar-cell inline-flex min-h-7 max-md:min-h-11 coarse:min-h-11 w-12 items-center justify-center font-mono text-xs font-bold text-win-ink">
                 {Math.round(timeZoom * 100)}%
               </span>
               <button
                 type="button"
                 aria-label="Збільшити масштаб часової осі"
                 onClick={() => setTimeZoom((z) => Math.min(6, Number((z + 0.25).toFixed(2))))}
-                className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center justify-center p-1 touch-manipulation text-win-ink"
+                className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center justify-center p-1 touch-manipulation text-win-ink"
                 title="Збільшити масштаб часової осі (або колесо миші)"
               >
                 <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -505,6 +505,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
           >
             <svg
               data-testid="waveform-svg"
+              aria-label="Часові діаграми сигналів логічного аналізатора"
               width={width}
               height={svgHeight}
               viewBox={`0 0 ${width} ${svgHeight}`}
@@ -713,7 +714,7 @@ export const WaveformPanel: React.FC<WaveformPanelProps> = React.memo(
                     y1={0}
                     x2={timeToX(effectiveSamples[hoverIdx].timeNs)}
                     y2={svgHeight}
-                    stroke="#000080"
+                    stroke="var(--win-titlebar-start)"
                     strokeWidth={1.5}
                     strokeDasharray="4 2"
                   />

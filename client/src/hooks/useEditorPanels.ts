@@ -43,6 +43,27 @@ function beginPanelResize(
   window.addEventListener('pointercancel', cleanup);
 }
 
+const KEY_RESIZE_STEP = 16;
+
+function adjustHorizontalPanel(
+  currentWidth: number,
+  isOpen: boolean,
+  minW: number,
+  maxW: number,
+  deltaPx: number,
+  setOpen: (v: boolean) => void,
+  setWidth: (w: number) => void,
+) {
+  const base = isOpen ? currentWidth : minW;
+  const next = base + deltaPx;
+  if (next < minW - KEY_RESIZE_STEP) {
+    setOpen(false);
+    return;
+  }
+  setOpen(true);
+  setWidth(Math.min(maxW, Math.max(minW, next)));
+}
+
 export function useEditorPanels() {
   const [leftPanelWidth, setLeftPanelWidth] = useState<number>(256);
   const [rightPanelWidth, setRightPanelWidth] = useState<number>(312);
@@ -56,9 +77,12 @@ export function useEditorPanels() {
   const editorBodyRef = useRef<HTMLDivElement>(null);
   const centerColumnRef = useRef<HTMLDivElement>(null);
 
+  const getMaxHorizontalWidth = () =>
+    Math.max(360, Math.round((editorBodyRef.current?.clientWidth ?? 1200) * 0.65));
+
   const startResizeLeft = (e: React.PointerEvent<HTMLDivElement>) => {
     const startWidth = showLeftPanel ? leftPanelWidth : 0;
-    const maxW = Math.max(360, Math.round((editorBodyRef.current?.clientWidth ?? 1200) * 0.65));
+    const maxW = getMaxHorizontalWidth();
     beginPanelResize(e, (dx) => {
       const next = startWidth + dx;
       if (next < 48) {
@@ -72,7 +96,7 @@ export function useEditorPanels() {
 
   const startResizeRight = (e: React.PointerEvent<HTMLDivElement>) => {
     const startWidth = showRightPanel ? rightPanelWidth : 0;
-    const maxW = Math.max(360, Math.round((editorBodyRef.current?.clientWidth ?? 1200) * 0.65));
+    const maxW = getMaxHorizontalWidth();
     beginPanelResize(e, (dx) => {
       const next = startWidth - dx;
       if (next < 48) {
@@ -135,6 +159,115 @@ export function useEditorPanels() {
     }
   };
 
+  const handleLeftResizerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const maxW = getMaxHorizontalWidth();
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      adjustHorizontalPanel(
+        leftPanelWidth,
+        showLeftPanel,
+        140,
+        maxW,
+        KEY_RESIZE_STEP,
+        setShowLeftPanel,
+        setLeftPanelWidth,
+      );
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      adjustHorizontalPanel(
+        leftPanelWidth,
+        showLeftPanel,
+        140,
+        maxW,
+        -KEY_RESIZE_STEP,
+        setShowLeftPanel,
+        setLeftPanelWidth,
+      );
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleLeftPanel();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setShowLeftPanel(false);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setShowLeftPanel(true);
+      setLeftPanelWidth(maxW);
+    }
+  };
+
+  const handleRightResizerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const maxW = getMaxHorizontalWidth();
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      adjustHorizontalPanel(
+        rightPanelWidth,
+        showRightPanel,
+        190,
+        maxW,
+        KEY_RESIZE_STEP,
+        setShowRightPanel,
+        setRightPanelWidth,
+      );
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      adjustHorizontalPanel(
+        rightPanelWidth,
+        showRightPanel,
+        190,
+        maxW,
+        -KEY_RESIZE_STEP,
+        setShowRightPanel,
+        setRightPanelWidth,
+      );
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleRightPanel();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setShowRightPanel(false);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setShowRightPanel(true);
+      setRightPanelWidth(maxW);
+    }
+  };
+
+  const handleSignalResizerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const maxH = Math.max(240, (centerColumnRef.current?.clientHeight ?? 680) - 64);
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMaximizedWindow(null);
+      setShowSignalPanel(true);
+      const base = showSignalPanel ? signalPanelHeight : 88;
+      setSignalPanelHeight(Math.min(maxH, base + KEY_RESIZE_STEP));
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (maximizedWindow === 'signals') {
+        setMaximizedWindow(null);
+        setShowSignalPanel(true);
+        return;
+      }
+      const next = signalPanelHeight - KEY_RESIZE_STEP;
+      if (next < 88) {
+        setShowSignalPanel(false);
+      } else {
+        setSignalPanelHeight(next);
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleSignalsPanel();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setMaximizedWindow(null);
+      setShowSignalPanel(false);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setShowSignalPanel(true);
+      setMaximizedWindow('signals');
+    }
+  };
+
   return {
     leftPanelWidth,
     rightPanelWidth,
@@ -157,5 +290,8 @@ export function useEditorPanels() {
     toggleLeftPanel,
     toggleRightPanel,
     toggleSignalsPanel,
+    handleLeftResizerKeyDown,
+    handleRightResizerKeyDown,
+    handleSignalResizerKeyDown,
   };
 }

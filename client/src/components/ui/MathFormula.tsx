@@ -139,7 +139,7 @@ export const BooleanSopFormula: React.FC<{
     <div
       data-testid="boolean-latex-formula"
       style={{ fontFamily: MATH_SERIF_FONT }}
-      className={`flex flex-wrap items-baseline gap-y-1 text-[15px] leading-relaxed text-win-ink ${className}`}
+      className={`flex flex-wrap items-baseline gap-y-1 text-sm leading-relaxed text-win-ink ${className}`}
     >
       <span className="font-bold text-win-navy">{renderMathIdentifier(outputName)}</span>
       <span className="mx-1.5 not-italic text-win-ink">=</span>
@@ -158,7 +158,7 @@ export const BooleanSopFormula: React.FC<{
           return (
             <React.Fragment key={`term_${tIdx}`}>
               {tIdx > 0 && <span className="mx-1.5 not-italic font-semibold text-win-ink">+</span>}
-              <span className="inline-flex items-baseline whitespace-nowrap">
+              <span className="inline-flex max-w-full flex-wrap items-baseline">
                 {hasParens && <span className="not-italic text-win-muted mr-[1px]">(</span>}
                 {literals.map((lit, lIdx) => {
                   const negated = lit.startsWith('!');

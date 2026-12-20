@@ -33,7 +33,8 @@ import { useCircuitHistory } from '../hooks/useCircuitHistory';
 import { useEditorPanels } from '../hooks/useEditorPanels';
 import { usePinchWheelZoom } from '../hooks/usePinchWheelZoom';
 import { useSimulationPlayback } from '../hooks/useSimulationPlayback';
-import { api } from '../services/api';
+import { useToast } from '../hooks/useToast';
+import { ApiError, api, isOfflineApiError } from '../services/api';
 
 function findFreeCanvasPlacement(
   existingNodes: CircuitNodeData[],
@@ -99,7 +100,7 @@ export const EditorPage: React.FC = () => {
 
   const [stepDeltaNs, setStepDeltaNs] = useState<number>(25);
   const [simSpeed, setSimSpeed] = useState<number>(1);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const { toastMsg, showToast } = useToast();
 
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [authGateFeature, setAuthGateFeature] = useState<string | null>(null);
@@ -115,11 +116,6 @@ export const EditorPage: React.FC = () => {
   const [icName, setIcName] = useState('Користувацький логічний модуль');
   const [icCode, setIcCode] = useState('IC_USER1');
   const [icDelay, setIcDelay] = useState(16);
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    window.setTimeout(() => setToastMsg(null), 3200);
-  };
 
   usePinchWheelZoom({
     targetRef: editorRootRef,
@@ -141,7 +137,6 @@ export const EditorPage: React.FC = () => {
     simRef,
     snapshot,
     waveforms,
-    loadIntoSimulator,
     handleSingleStep,
     handleResetSimulation,
     markWaveformsCleared,
@@ -162,16 +157,20 @@ export const EditorPage: React.FC = () => {
 
   useEffect(() => {
     if (id && id !== activeCircuitId) {
-      void selectCircuit(id).then((loadedDoc) => {
-        loadIntoSimulator(id, loadedDoc);
+      let cancelled = false;
+      void selectCircuit(id).then(() => {
+        if (cancelled) return;
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
         setDraggingNodePos(null);
       });
+      return () => {
+        cancelled = true;
+      };
     } else if (!id && activeCircuitId) {
       navigate(`/editor/${activeCircuitId}`, { replace: true });
     }
-  }, [id, activeCircuitId, selectCircuit, navigate, loadIntoSimulator]);
+  }, [id, activeCircuitId, selectCircuit, navigate]);
 
   const handleDeleteSelectedRef = useRef<() => void>(() => {});
 
@@ -479,16 +478,24 @@ export const EditorPage: React.FC = () => {
           setActiveCircuitIdAndDoc(res.circuit.id, res.circuit.schemaJson);
           await refreshCircuits();
           showToast('Нову ревізію схеми успішно збережено!');
-        } catch {
+        } catch (updateErr) {
+          const canForkNew =
+            updateErr instanceof ApiError && (updateErr.status === 403 || updateErr.status === 404);
+          if (!canForkNew && !isOfflineApiError(updateErr)) {
+            throw updateErr;
+          }
           try {
             const res = await api.createCircuit(payload);
             setActiveCircuitIdAndDoc(res.circuit.id, res.circuit.schemaJson);
             await refreshCircuits();
             navigate(`/editor/${res.circuit.id}`, { replace: true });
             showToast('Проєкт збережено як нову схему з ревізією v1!');
-          } catch {
+          } catch (createErr) {
+            if (!isOfflineApiError(createErr)) {
+              throw createErr;
+            }
             setActiveCircuitIdAndDoc(activeCircuitId, doc);
-            showToast('Схему збережено у розділі «Мої схеми»!');
+            showToast('Схему збережено локально у розділі «Мої схеми»!');
           }
         }
       } else {
@@ -498,10 +505,13 @@ export const EditorPage: React.FC = () => {
           await refreshCircuits();
           navigate(`/editor/${res.circuit.id}`, { replace: true });
           showToast('Проєкт збережено як нову схему з ревізією v1!');
-        } catch {
+        } catch (createErr) {
+          if (!isOfflineApiError(createErr)) {
+            throw createErr;
+          }
           const localId = activeCircuitId || `draft-${Date.now().toString(36)}`;
           setActiveCircuitIdAndDoc(localId, doc);
-          showToast('Схему збережено у розділі «Мої схеми»!');
+          showToast('Схему збережено локально у розділі «Мої схеми»!');
         }
       }
       setSaveModalOpen(false);
@@ -561,7 +571,11 @@ export const EditorPage: React.FC = () => {
       setCustomIcModalOpen(false);
       setCustomIcSubmitted(false);
       showToast(`Мікросхему ${res.customComponent.code} додано до бібліотеки!`);
-    } catch {
+    } catch (err) {
+      if (!isOfflineApiError(err)) {
+        showToast(err instanceof Error ? err.message : 'Помилка створення власної ІМС');
+        return;
+      }
       const fallbackIc = {
         id: `ic-local-${Date.now().toString(36)}`,
         name: trimmedName,
@@ -661,37 +675,37 @@ export const EditorPage: React.FC = () => {
           <button
             type="button"
             onClick={() => panels.setMobilePanelTab('workspace')}
-            className={`flex-1 inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
+            className={`flex-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
               panels.mobilePanelTab === 'workspace'
                 ? 'win95-button-pressed bg-win-surface text-win-ink'
                 : 'win95-button text-win-ink'
             }`}
           >
-            <Activity className="h-3.5 w-3.5 text-win-navy" />
+            <Activity className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
             <span>Полотно + Сигнали</span>
           </button>
           <button
             type="button"
             onClick={() => panels.setMobilePanelTab('palette')}
-            className={`flex-1 inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
+            className={`flex-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
               panels.mobilePanelTab === 'palette'
                 ? 'win95-button-pressed bg-win-surface text-win-ink'
                 : 'win95-button text-win-ink'
             }`}
           >
-            <PanelLeft className="h-3.5 w-3.5 text-win-navy" />
+            <PanelLeft className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
             <span>Бібліотека ({STANDARD_COMPONENT_CATALOG.length})</span>
           </button>
           <button
             type="button"
             onClick={() => panels.setMobilePanelTab('inspector')}
-            className={`flex-1 inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
+            className={`flex-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 py-1 text-xs font-bold touch-manipulation ${
               panels.mobilePanelTab === 'inspector'
                 ? 'win95-button-pressed bg-win-surface text-win-ink'
                 : 'win95-button text-win-ink'
             }`}
           >
-            <PanelRight className="h-3.5 w-3.5 text-win-navy" />
+            <PanelRight className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" />
             <span>Інспектор</span>
           </button>
         </div>
@@ -719,16 +733,21 @@ export const EditorPage: React.FC = () => {
           <div
             data-testid="resizer-left"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Зміна ширини палітри компонентів"
+            aria-valuemin={140}
+            aria-valuemax={600}
+            aria-valuenow={panels.showLeftPanel ? panels.leftPanelWidth : 0}
             onPointerDown={panels.startResizeLeft}
             onDoubleClick={() => panels.setShowLeftPanel((v) => !v)}
+            onKeyDown={panels.handleLeftResizerKeyDown}
             title={
               panels.showLeftPanel
-                ? 'Потягніть вліво щоб зменшити або закрити бібліотеку компонентів'
-                : 'Потягніть праворуч або двічі клацніть щоб відкрити бібліотеку компонентів'
+                ? 'Потягніть вліво або натисніть ←/→ щоб змінити ширину бібліотеки компонентів'
+                : 'Потягніть праворуч, двічі клацніть або натисніть Enter щоб відкрити бібліотеку компонентів'
             }
-            className={`hidden lg:flex group w-2.5 coarse:w-4 shrink-0 select-none touch-none cursor-col-resize items-center justify-center transition-colors ${
+            className={`hidden lg:flex group w-2.5 coarse:w-4 shrink-0 select-none touch-none cursor-col-resize items-center justify-center transition-colors focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
               panels.showLeftPanel
                 ? 'hover:bg-win-surface'
                 : 'win95-outset bg-win-surface hover:bg-win-highlight'
@@ -773,8 +792,8 @@ export const EditorPage: React.FC = () => {
                     </strong>
                   </span>
                   {snapshot.activeConflicts.length > 0 && (
-                    <span className="inline-flex items-center gap-1 bg-logic-x-bg px-2 py-0.5 text-[11px] font-bold text-logic-x">
-                      <AlertTriangle className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 bg-logic-x-bg px-2 py-0.5 text-xs font-bold text-logic-x">
+                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                       Колізія шини: {snapshot.activeConflicts.join(', ')}
                     </span>
                   )}
@@ -789,7 +808,7 @@ export const EditorPage: React.FC = () => {
                     }}
                     aria-label="Згорнути полотно схеми на користь аналізатора"
                     title="Згорнути схему та відкрити логічний аналізатор на весь екран"
-                    className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center justify-center touch-manipulation text-win-ink"
+                    className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center justify-center touch-manipulation text-win-ink"
                   >
                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -809,7 +828,7 @@ export const EditorPage: React.FC = () => {
                         ? 'Відновити бічні панелі та логічний аналізатор'
                         : 'Розгорнути полотно на весь екран (сховати всі інші панелі)'
                     }
-                    className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center justify-center touch-manipulation text-win-ink"
+                    className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center justify-center touch-manipulation text-win-ink"
                   >
                     {panels.maximizedWindow === 'workspace' ? (
                       <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -849,8 +868,18 @@ export const EditorPage: React.FC = () => {
             <div
               data-testid="resizer-signals"
               role="separator"
+              tabIndex={0}
               aria-orientation="horizontal"
               aria-label="Зміна висоти вікна логічного аналізатора"
+              aria-valuemin={88}
+              aria-valuemax={600}
+              aria-valuenow={
+                panels.maximizedWindow === 'signals'
+                  ? 600
+                  : panels.showSignalPanel
+                    ? panels.signalPanelHeight
+                    : 0
+              }
               onPointerDown={panels.startResizeSignal}
               onDoubleClick={() => {
                 if (panels.maximizedWindow === 'signals') {
@@ -863,25 +892,26 @@ export const EditorPage: React.FC = () => {
                   panels.setShowSignalPanel(false);
                 }
               }}
+              onKeyDown={panels.handleSignalResizerKeyDown}
               title={
                 panels.maximizedWindow === 'signals'
-                  ? 'Потягніть вниз щоб відкрити полотно схеми'
+                  ? 'Потягніть вниз або натисніть ↓ щоб відкрити полотно схеми'
                   : panels.showSignalPanel
-                    ? 'Потягніть вгору/вниз щоб змінити розмір, донизу щоб закрити, або догори на максимум'
-                    : 'Потягніть вгору або двічі клацніть щоб відкрити логічний аналізатор'
+                    ? 'Потягніть вгору/вниз або натисніть ↑/↓ щоб змінити розмір, донизу щоб закрити'
+                    : 'Потягніть вгору, двічі клацніть або натисніть Enter щоб відкрити логічний аналізатор'
               }
-              className={`group flex shrink-0 select-none touch-none cursor-row-resize items-center justify-center transition-colors ${
+              className={`group my-1 lg:my-0 flex shrink-0 select-none touch-none cursor-row-resize items-center justify-center transition-colors focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
                 panels.showSignalPanel && panels.maximizedWindow === null
-                  ? 'h-2.5 coarse:h-4 hover:bg-win-surface'
-                  : 'h-4 coarse:h-5 win95-outset bg-win-surface hover:bg-win-highlight'
+                  ? 'h-3 lg:h-2.5 max-md:h-6 coarse:h-6 hover:bg-win-surface'
+                  : 'h-6 coarse:h-8 win95-outset bg-win-surface hover:bg-win-highlight'
               }`}
             >
               {panels.maximizedWindow === 'signals' ? (
-                <span className="text-[11px] font-bold text-win-ink">
+                <span className="text-xs font-bold text-win-ink">
                   ▼ Потягніть вниз щоб відновити схему
                 </span>
               ) : !panels.showSignalPanel ? (
-                <span className="text-[11px] font-bold text-win-ink">
+                <span className="text-xs font-bold text-win-ink">
                   ▲ Потягніть вгору щоб відкрити логічний аналізатор
                 </span>
               ) : (
@@ -905,7 +935,10 @@ export const EditorPage: React.FC = () => {
               >
                 <div className="win95-titlebar flex items-center justify-between gap-2 px-2.5 py-1">
                   <div className="flex items-center gap-2 min-w-0 text-xs font-bold">
-                    <Activity className="h-3.5 w-3.5 shrink-0 text-win-highlight" />
+                    <Activity
+                      className="h-3.5 w-3.5 shrink-0 text-win-highlight"
+                      aria-hidden="true"
+                    />
                     <span className="truncate">ЛОГІЧНИЙ АНАЛІЗАТОР</span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -917,7 +950,7 @@ export const EditorPage: React.FC = () => {
                       }}
                       aria-label="Згорнути логічний аналізатор"
                       title="Закрити вікно сигналів (або потягніть повзунок донизу)"
-                      className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center justify-center touch-manipulation text-win-ink"
+                      className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center justify-center touch-manipulation text-win-ink"
                     >
                       <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -936,7 +969,7 @@ export const EditorPage: React.FC = () => {
                           ? 'Повернути розділення зі схемою'
                           : 'Розгорнути на всю висоту робочої області'
                       }
-                      className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-9 coarse:min-w-9 items-center gap-1 px-2.5 py-1 text-xs font-bold touch-manipulation text-win-ink"
+                      className="win95-button inline-flex min-h-7 min-w-7 max-md:min-h-11 max-md:min-w-11 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2.5 py-1 text-xs font-bold touch-manipulation text-win-ink"
                     >
                       {panels.maximizedWindow === 'signals' ? (
                         <>
@@ -966,16 +999,21 @@ export const EditorPage: React.FC = () => {
           <div
             data-testid="resizer-right"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Зміна ширини панелі управління та властивостей"
+            aria-valuemin={190}
+            aria-valuemax={600}
+            aria-valuenow={panels.showRightPanel ? panels.rightPanelWidth : 0}
             onPointerDown={panels.startResizeRight}
             onDoubleClick={() => panels.setShowRightPanel((v) => !v)}
+            onKeyDown={panels.handleRightResizerKeyDown}
             title={
               panels.showRightPanel
-                ? 'Потягніть вправо щоб зменшити або закрити інспектор'
-                : 'Потягніть вліво або двічі клацніть щоб відкрити інспектор'
+                ? 'Потягніть вправо або натисніть ←/→ щоб змінити ширину інспектора'
+                : 'Потягніть вліво, двічі клацніть або натисніть Enter щоб відкрити інспектор'
             }
-            className={`hidden lg:flex group w-2.5 coarse:w-4 shrink-0 select-none touch-none cursor-col-resize items-center justify-center transition-colors ${
+            className={`hidden lg:flex group w-2.5 coarse:w-4 shrink-0 select-none touch-none cursor-col-resize items-center justify-center transition-colors focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black ${
               panels.showRightPanel
                 ? 'hover:bg-win-surface'
                 : 'win95-outset bg-win-surface hover:bg-win-highlight'
@@ -998,7 +1036,7 @@ export const EditorPage: React.FC = () => {
                   {selectedNode ? 'ВЛАСТИВОСТІ ЕЛЕМЕНТА' : 'ВЛАСТИВОСТІ ТА АНАЛІЗ'}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-[11px] font-bold tabular-nums text-win-highlight">
+                  <span className="text-xs font-bold tabular-nums text-win-highlight">
                     {selectedNode
                       ? selectedNode.properties.label
                       : `${doc.nodes.length} ел. • ${doc.edges.length} ліній`}
@@ -1008,7 +1046,7 @@ export const EditorPage: React.FC = () => {
                     onClick={handleCloseRightPanel}
                     aria-label="Згорнути інспектор властивостей"
                     title="Згорнути панель (або потягніть повзунок праворуч)"
-                    className="hidden lg:inline-flex win95-button min-h-6 min-w-6 coarse:min-h-9 coarse:min-w-9 items-center justify-center text-win-ink"
+                    className="hidden lg:inline-flex win95-button min-h-6 min-w-6 coarse:min-h-11 coarse:min-w-11 items-center justify-center text-win-ink"
                   >
                     <Minus className="h-3 w-3" aria-hidden="true" />
                   </button>

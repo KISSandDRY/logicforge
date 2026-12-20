@@ -99,16 +99,23 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <header className="no-print sticky top-0 z-40 win95-outset bg-win-bg text-win-ink">
-        <div className="flex h-10 w-full flex-nowrap items-center justify-between gap-2 px-2.5 text-xs">
+        <div className="flex min-h-11 lg:min-h-10 lg:h-10 w-full flex-nowrap items-center justify-between gap-2 px-2.5 py-0.5 lg:py-0 text-xs">
           <div className="flex items-center gap-1.5 min-w-0">
             <Link
               to="/"
               onClick={() => setMobileMenuOpen(false)}
               title="LogicForge — САПР моделювання та симуляції цифрових логічних схем"
-              className="inline-flex min-h-7 coarse:min-h-9 items-center gap-1.5 min-w-0 shrink-0 pr-1 focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
+              className="inline-flex min-h-11 md:min-h-7 coarse:min-h-11 items-center gap-1.5 min-w-0 shrink-0 pr-1 focus-visible:outline-dotted focus-visible:outline-1 focus-visible:outline-black"
             >
               <span className="win95-inset inline-flex items-center justify-center bg-win-canvas px-1.5 py-0.5 shrink-0">
-                <svg width="28" height="18" viewBox="-2 0 50 30" fill="none" className="shrink-0">
+                <svg
+                  width="28"
+                  height="18"
+                  viewBox="-2 0 50 30"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0"
+                >
                   <line x1="1" y1="9" x2="10" y2="9" stroke="var(--win-ink)" strokeWidth="2.2" />
                   <line x1="1" y1="21" x2="10" y2="21" stroke="var(--win-ink)" strokeWidth="2.2" />
                   <path
@@ -137,13 +144,16 @@ export const Navbar: React.FC = () => {
                   key={item.key}
                   to={item.to}
                   title={item.fullTitle}
-                  className={`inline-flex min-h-7 min-w-7 items-center gap-1.5 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation ${
+                  aria-current={item.active ? 'page' : undefined}
+                  className={`inline-flex min-h-7 min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1.5 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation ${
                     item.active
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
                   }`}
                 >
-                  <span className="hidden xl:inline-flex">{item.icon}</span>
+                  <span className="hidden xl:inline-flex" aria-hidden="true">
+                    {item.icon}
+                  </span>
                   <span>{item.label}</span>
                   {item.requiresAuth && !user && (
                     <Lock className="h-3 w-3 shrink-0 text-win-muted" aria-hidden="true" />
@@ -159,7 +169,7 @@ export const Navbar: React.FC = () => {
               data-testid="navbar-new-btn"
               onClick={handleOpenNewSchemeDialog}
               title="Створити нову схему (порожню або за шаблоном)"
-              className="win95-button hidden sm:inline-flex min-h-7 min-w-7 coarse:min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink"
+              className="win95-button hidden sm:inline-flex min-h-11 md:min-h-7 min-w-11 md:min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink"
             >
               <Plus className="h-3.5 w-3.5 text-win-teal" aria-hidden="true" />
               <span>Нова схема</span>
@@ -172,7 +182,7 @@ export const Navbar: React.FC = () => {
                     to="/cabinet"
                     data-testid="navbar-account-link"
                     title={`Особистий кабінет (${user.fullName})`}
-                    className={`win95-button inline-flex min-h-7 min-w-7 items-center gap-1.5 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
+                    className={`win95-button inline-flex min-h-7 min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1.5 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
                       pathname.startsWith('/cabinet') ? 'win95-button-pressed bg-win-surface' : ''
                     }`}
                   >
@@ -185,7 +195,7 @@ export const Navbar: React.FC = () => {
                     onClick={logout}
                     aria-label="Вийти з облікового запису"
                     title="Вийти з облікового запису"
-                    className="win95-button inline-flex min-h-7 min-w-7 items-center gap-1 px-2 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink"
+                    className="win95-button inline-flex min-h-7 min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden xl:inline">Вихід</span>
@@ -195,7 +205,7 @@ export const Navbar: React.FC = () => {
                 <>
                   <Link
                     to="/login"
-                    className={`win95-button inline-flex min-h-7 min-w-7 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
+                    className={`win95-button inline-flex min-h-7 min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
                       pathname === '/login' ? 'win95-button-pressed bg-win-surface' : ''
                     }`}
                   >
@@ -204,7 +214,7 @@ export const Navbar: React.FC = () => {
                   </Link>
                   <Link
                     to="/register"
-                    className={`win95-button inline-flex min-h-7 min-w-7 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
+                    className={`win95-button inline-flex min-h-7 min-w-7 coarse:min-h-11 coarse:min-w-11 items-center gap-1 px-2.5 py-1 text-xs font-bold whitespace-nowrap touch-manipulation text-win-ink ${
                       pathname === '/register' ? 'win95-button-pressed bg-win-surface' : ''
                     }`}
                   >
@@ -222,9 +232,13 @@ export const Navbar: React.FC = () => {
               aria-expanded={mobileMenuOpen}
               aria-controls={drawerId}
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="win95-button inline-flex lg:hidden min-h-8 min-w-8 coarse:min-h-9 coarse:min-w-9 items-center justify-center touch-manipulation text-win-ink"
+              className="win95-button inline-flex lg:hidden min-h-11 min-w-11 items-center justify-center touch-manipulation text-win-ink"
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
@@ -241,8 +255,9 @@ export const Navbar: React.FC = () => {
                 <Link
                   key={item.key}
                   to={item.to}
+                  aria-current={item.active ? 'page' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex min-h-9 min-w-9 items-center gap-2 px-2.5 py-1.5 text-xs font-bold touch-manipulation ${
+                  className={`flex min-h-11 min-w-11 items-center gap-2 px-2.5 py-1.5 text-xs font-bold touch-manipulation ${
                     item.active
                       ? 'win95-button-pressed bg-win-surface text-win-ink'
                       : 'win95-button text-win-ink'
@@ -261,7 +276,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenNewSchemeDialog}
-                className="win95-button inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
+                className="win95-button inline-flex min-h-11 min-w-11 items-center gap-1.5 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
               >
                 <Plus className="h-3.5 w-3.5 text-win-teal" aria-hidden="true" />
                 <span>Нова схема</span>
@@ -272,7 +287,7 @@ export const Navbar: React.FC = () => {
                   <Link
                     to="/cabinet"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="win95-button inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
+                    className="win95-button inline-flex min-h-11 min-w-11 items-center gap-1.5 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
                   >
                     <UserCircle2 className="h-4 w-4 text-win-navy" aria-hidden="true" />
                     <span>{user.fullName}</span>
@@ -283,7 +298,7 @@ export const Navbar: React.FC = () => {
                       logout();
                       setMobileMenuOpen(false);
                     }}
-                    className="win95-button inline-flex min-h-9 items-center gap-1 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
+                    className="win95-button inline-flex min-h-11 min-w-11 items-center gap-1 px-3 py-1.5 text-xs font-bold touch-manipulation text-win-ink"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Вихід</span>
@@ -294,14 +309,14 @@ export const Navbar: React.FC = () => {
                   <Link
                     to="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="win95-button flex-1 inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold touch-manipulation text-win-ink"
+                    className="win95-button flex-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold touch-manipulation text-win-ink"
                   >
                     <LogIn className="h-3.5 w-3.5 text-win-teal" aria-hidden="true" /> Вхід
                   </Link>
                   <Link
                     to="/register"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="win95-button flex-1 inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold touch-manipulation text-win-ink"
+                    className="win95-button flex-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1 text-xs font-bold touch-manipulation text-win-ink"
                   >
                     <UserPlus className="h-3.5 w-3.5 text-win-navy" aria-hidden="true" /> Реєстрація
                   </Link>
